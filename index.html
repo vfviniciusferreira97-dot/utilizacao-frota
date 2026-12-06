@@ -26,6 +26,8 @@
   .veic button small { display:block; font-weight:400; font-size:13px; opacity:.75; margin-top:2px; }
   .veic button.sel { background:var(--verde); color:#fff; border-color:var(--verde); }
   .dois { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+  .dois .nao { grid-column:1 / 3; font-size:19px; padding:16px 8px; }
+  .dois button.sel.nao { background:#5f6b66; color:#fff; border-color:#5f6b66; }
   .dois button { padding:22px 8px; font-size:24px; font-weight:800; border-radius:14px; border:3px solid var(--borda); background:var(--cinza); }
   .dois button.sel.ini { background:var(--verde2); color:#fff; border-color:var(--verde2); }
   .dois button.sel.fim { background:var(--laranja); color:#fff; border-color:var(--laranja); }
@@ -58,7 +60,7 @@
     <div class="veic" id="veic"></div></div>
 
   <div class="passo" id="p3"><h2><span class="num">3</span> É o início ou o fim do dia?</h2>
-    <div class="dois"><button class="ini" id="bIni">INÍCIO</button><button class="fim" id="bFim">FIM</button></div></div>
+    <div class="dois"><button class="ini" id="bIni">INÍCIO</button><button class="fim" id="bFim">FIM</button><button class="nao" id="bNao">NÃO USEI HOJE (sem foto)</button></div></div>
 
   <div class="passo" id="p4"><h2><span class="num">4</span> Foto do horímetro / hodômetro</h2>
     <label class="foto" for="arq"><span id="fotoTxt">📷 Tirar a foto</span>
@@ -135,16 +137,19 @@ function montarVeiculos() {
 function atualizar() {
   $('bIni').classList.toggle('sel', sel.mom === 'INICIO');
   $('bFim').classList.toggle('sel', sel.mom === 'FIM');
+  $('bNao').classList.toggle('sel', sel.mom === 'SEM_USO');
+  $('p4').style.display = sel.mom === 'SEM_USO' ? 'none' : '';
   $('p1').classList.toggle('ok', !!$('oper').value);
   $('p2').classList.toggle('ok', !!sel.veic);
   $('p3').classList.toggle('ok', !!sel.mom);
   $('p4').classList.toggle('ok', !!sel.foto);
-  $('enviar').disabled = !($('oper').value && sel.veic && sel.mom && sel.foto);
+  $('enviar').disabled = !($('oper').value && sel.veic && sel.mom && (sel.foto || sel.mom === 'SEM_USO'));
 }
 $('oper').onchange = () => { LS.set('uso_oper', $('oper').value); atualizar(); };
 $('busca').oninput = montarVeiculos;
 $('bIni').onclick = () => { sel.mom = 'INICIO'; atualizar(); };
 $('bFim').onclick = () => { sel.mom = 'FIM'; atualizar(); };
+$('bNao').onclick = () => { sel.mom = 'SEM_USO'; atualizar(); };
 
 /* ---------- foto: reduz para ~1600 px (continua legível, envia rápido) ---------- */
 $('arq').onchange = async e => {
@@ -176,10 +181,10 @@ function reduzir(file) {
 /* ---------- enviar: sempre grava no aparelho primeiro; depois tenta subir ---------- */
 $('enviar').onclick = async () => {
   const reg = { id: 'U' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7), codigo: CODIGO(), veiculo: sel.veic,
-                momento: sel.mom, por: $('oper').value, tirada: sel.tirada, foto: sel.foto, estado: 'pendente' };
+                momento: sel.mom, por: $('oper').value, tirada: sel.mom === 'SEM_USO' ? Date.now() : sel.tirada, foto: sel.mom === 'SEM_USO' ? '' : sel.foto, estado: 'pendente' };
   try { await filaPut(reg); } catch (e) { mostrar('⚠️', 'Não consegui guardar no celular', 'Libere espaço no aparelho e tente de novo.'); return; }
   LS.set('uso_ultimo', sel.veic);
-  const qual = (sel.mom === 'INICIO' ? 'INÍCIO' : 'FIM') + ' · ' + sel.veic;
+  const qual = (sel.mom === 'INICIO' ? 'INÍCIO' : sel.mom === 'SEM_USO' ? 'NÃO USADO HOJE' : 'FIM') + ' · ' + sel.veic;
   sel = { veic: '', mom: '', foto: null, tirada: 0 };
   $('prev').style.display = 'none'; $('prev').src = ''; $('arq').value = ''; $('fotoTxt').textContent = '📷 Tirar a foto'; $('busca').value = '';
   montarVeiculos(); atualizar();
@@ -245,7 +250,7 @@ setInterval(() => { if (navigator.onLine) enviarFila(); }, 60000);
 document.addEventListener('visibilitychange', () => { if (!document.hidden && navigator.onLine) enviarFila(); });
 
 montarOperadores(); montarVeiculos(); atualizar(); rede(); carregarLista(); enviarFila();
-$('versao').textContent = 'v1';
+$('versao').textContent = 'v2';
 if ('serviceWorker' in navigator && location.protocol.indexOf('http') === 0 && location.hostname.indexOf('googleusercontent') < 0) {
   navigator.serviceWorker.register('sw.js').catch(() => {});
 }
