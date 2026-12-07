@@ -3,18 +3,21 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
-<meta name="theme-color" content="#1f4e3d">
+<meta name="theme-color" content="#ffffff">
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="icon-180.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="Utilização">
-<title>Registro de utilização</title>
+<meta name="apple-mobile-web-app-title" content="Frota Migrar">
+<title>Frota Migrar · Utilização</title>
 <style>
-  :root { --verde:#1f4e3d; --verde2:#2e7d5b; --laranja:#c0561b; --cinza:#eef1ee; --texto:#14231c; --borda:#c9d3cc; }
+  :root { --verde:#111111; --verde2:#0b9a0b; --laranja:#e65c00; --azul:#02bdfb; --cinza:#f1f3f2; --texto:#111111; --borda:#d5dbd7; }
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
   body { margin:0; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; background:#f6f8f6; color:var(--texto); font-size:19px; }
-  header { background:var(--verde); color:#fff; padding:14px 16px; font-weight:700; font-size:21px; position:sticky; top:0; z-index:5; display:flex; justify-content:space-between; align-items:center; }
-  header small { font-weight:400; font-size:14px; opacity:.85; }
+  header { background:#fff; color:#111; padding:10px 16px; position:sticky; top:0; z-index:5; display:flex; justify-content:space-between; align-items:center; gap:10px; }
+  header img { height:38px; width:auto; display:block; }
+  .faixa { height:5px; background:linear-gradient(90deg,#02e601 0 34%,#02bdfb 34% 67%,#fc6700 67% 100%); position:sticky; top:58px; z-index:5; }
+  .titulo { font-size:15px; font-weight:700; letter-spacing:.04em; text-transform:uppercase; color:#555; margin:2px 2px 12px; }
+  header small { font-weight:600; font-size:13px; color:#444; background:#eef1ee; border-radius:999px; padding:5px 10px; }
   main { padding:14px 14px 40px; max-width:560px; margin:0 auto; }
   .passo { background:#fff; border:2px solid var(--borda); border-radius:16px; padding:14px; margin-bottom:14px; }
   .passo h2 { margin:0 0 10px; font-size:19px; display:flex; align-items:center; gap:10px; }
@@ -34,12 +37,12 @@
   .foto { display:block; text-align:center; background:var(--cinza); border:3px dashed var(--borda); border-radius:14px; padding:22px 10px; font-size:22px; font-weight:700; }
   .foto input { display:none; }
   #prev { display:none; width:100%; border-radius:12px; margin-top:10px; max-height:260px; object-fit:contain; background:#000; }
-  #enviar { width:100%; padding:24px; font-size:26px; font-weight:800; color:#fff; background:var(--verde); border:0; border-radius:16px; }
+  #enviar { width:100%; padding:24px; font-size:26px; font-weight:800; color:#fff; background:var(--verde2); border:0; border-radius:16px; }
   #enviar:disabled { background:#b8c4bc; }
   #fila { display:none; background:#fff3e0; border:2px solid #f0b46c; border-radius:14px; padding:12px; margin-bottom:14px; font-size:17px; }
   #fila button { margin-top:8px; padding:10px 14px; font-size:17px; border-radius:10px; border:2px solid #c0561b; background:#fff; font-weight:700; }
   #fila .erro { color:#a00; margin-top:6px; }
-  #aviso { display:none; position:fixed; inset:0; background:rgba(20,35,28,.94); color:#fff; z-index:20; padding:28px; text-align:center; flex-direction:column; justify-content:center; align-items:center; }
+  #aviso { display:none; position:fixed; inset:0; background:rgba(17,17,17,.94); color:#fff; z-index:20; padding:28px; text-align:center; flex-direction:column; justify-content:center; align-items:center; }
   #aviso .grande { font-size:70px; }
   #aviso h3 { font-size:28px; margin:10px 0; }
   #aviso p { font-size:19px; max-width:420px; }
@@ -48,8 +51,10 @@
 </style>
 </head>
 <body>
-<header><span>Registro de utilização</span><small id="rede"></small></header>
+<header><img src="logo-migrar.png" alt="Migrar Soluções"><small id="rede"></small></header>
+<div class="faixa"></div>
 <main>
+  <div class="titulo">Registro de utilização da frota</div>
   <div id="fila"></div>
 
   <div class="passo" id="p1"><h2><span class="num">1</span> Quem é você?</h2>
@@ -250,7 +255,7 @@ setInterval(() => { if (navigator.onLine) enviarFila(); }, 60000);
 document.addEventListener('visibilitychange', () => { if (!document.hidden && navigator.onLine) enviarFila(); });
 
 montarOperadores(); montarVeiculos(); atualizar(); rede(); carregarLista(); enviarFila();
-$('versao').textContent = 'v2';
+$('versao').textContent = 'Migrar Soluções · v3';
 if ('serviceWorker' in navigator && location.protocol.indexOf('http') === 0 && location.hostname.indexOf('googleusercontent') < 0) {
   navigator.serviceWorker.register('sw.js').catch(() => {});
 }
