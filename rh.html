@@ -133,7 +133,7 @@
 
 <script>
 const SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbyKQmd-Ljy8RWci2Cp4vw-U2TDwyIha-HFq5Ax9_nouhrBW_L8EoV9VctYPqfemmaEK/exec';
-const VERSAO = 'RH v1';
+const VERSAO = 'RH v1.1';
 const $ = id => document.getElementById(id);
 const LS = { get(k, d) { try { const v = localStorage.getItem(k); return v === null ? d : v; } catch (e) { return d; } },
              set(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }, del(k) { try { localStorage.removeItem(k); } catch (e) {} } };
@@ -169,7 +169,7 @@ function telas() {
 function montarApp() {
   $('quem').textContent = lista.nome;
   const sel = $('equipe'); sel.length = 0;
-  lista.equipes.forEach(e => { const o = document.createElement('option'); o.value = e.equipe; o.textContent = e.equipe + ' (' + e.colaboradores.length + ')'; sel.appendChild(o); });
+  lista.equipes.forEach(e => { const o = document.createElement('option'); o.value = e.equipe; o.textContent = e.equipe + ' (' + e.colaboradores.length + ')' + (e.cobertura ? ' · cobertura' + (e.cobertura.ate ? ' até ' + e.cobertura.ate.split('-').reverse().slice(0, 2).join('/') : '') : ''); sel.appendChild(o); });
   if (!lista.equipes.some(e => e.equipe === est.equipe)) est.equipe = lista.equipes.length ? lista.equipes[0].equipe : '';
   sel.value = est.equipe;
   $('pEquipe').classList.toggle('oculto', lista.equipes.length < 2);
@@ -326,7 +326,7 @@ function painelFila(resto) {
     const b = document.createElement('button'); b.textContent = 'Apagar este envio'; b.onclick = async () => { await filaDel(r.id); painelFila(await filaTodos()); }; f.appendChild(b); });
   if (pend.length) { const b = document.createElement('button'); b.textContent = 'Tentar enviar agora'; b.onclick = enviarFila; f.appendChild(b); }
 }
-function anotar(txt) { const h = JSON.parse(LS.get('rh_hist', '[]')); h.unshift(new Date().toLocaleString('pt-BR').slice(0, 16) + ' · ' + txt); LS.set('rh_hist', JSON.stringify(h.slice(0, 15))); historico(); }
+function anotar(txt) { const h = JSON.parse(LS.get('rh_hist', '[]')); h.unshift(new Date().toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) + ' · ' + txt); LS.set('rh_hist', JSON.stringify(h.slice(0, 15))); historico(); }
 function historico() { const b = $('hist'); b.textContent = ''; const h = JSON.parse(LS.get('rh_hist', '[]'));
   if (!h.length) b.textContent = 'Nada enviado ainda.'; h.forEach(t => { const d = document.createElement('div'); d.textContent = t; b.appendChild(d); }); }
 
