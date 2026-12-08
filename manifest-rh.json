@@ -1,0 +1,3 @@
+{ "name": "Migrar - Apontamento de equipe", "short_name": "RH Migrar", "id": "./rh.html", "start_url": "./rh.html", "scope": "./", "display": "standalone",
+  "background_color": "#ffffff", "theme_color": "#ffffff",
+  "icons": [ { "src": "icon-192.png", "sizes": "192x192", "type": "image/png" }, { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" } ] }
