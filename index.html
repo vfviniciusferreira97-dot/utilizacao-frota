@@ -30,6 +30,10 @@
   .veic button.sel { background:var(--verde); color:#fff; border-color:var(--verde); }
   .dois { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
   .dois .nao { grid-column:1 / 3; font-size:19px; padding:16px 8px; }
+  .imps { display:grid; grid-template-columns:1fr 1fr 1fr; gap:8px; }
+  .imps button { padding:14px 4px; font-size:18px; border:2px solid var(--borda); border-radius:12px; background:var(--cinza); font-weight:600; }
+  .imps button.sem { grid-column:1 / -1; font-size:16px; }
+  .imps button.sel { background:var(--verde); color:#fff; border-color:var(--verde); }
   .dois button.sel.nao { background:#5f6b66; color:#fff; border-color:#5f6b66; }
   .dois button { padding:22px 8px; font-size:24px; font-weight:800; border-radius:14px; border:3px solid var(--borda); background:var(--cinza); }
   .dois button.sel.ini { background:var(--verde2); color:#fff; border-color:var(--verde2); }
@@ -64,6 +68,9 @@
     <input type="text" id="busca" placeholder="Digite para procurar (ex.: 01)" autocomplete="off">
     <div class="veic" id="veic"></div></div>
 
+  <div class="passo" id="pI" style="display:none"><h2><span class="num">+</span> Qual implemento está no trator?</h2>
+    <div class="imps" id="imps"></div></div>
+
   <div class="passo" id="p3"><h2><span class="num">3</span> É o início ou o fim do dia?</h2>
     <div class="dois"><button class="ini" id="bIni">INÍCIO</button><button class="fim" id="bFim">FIM</button><button class="nao" id="bNao">NÃO USEI HOJE (sem foto)</button></div></div>
 
@@ -95,8 +102,8 @@ const API = () => (SCRIPT_URL && SCRIPT_URL.indexOf('http') === 0) ? SCRIPT_URL 
 if (qs.get('s')) LS.set('uso_url', qs.get('s'));
 
 /* ---------- estado ---------- */
-let lista = JSON.parse(LS.get('uso_lista', 'null')) || { veiculos: [], operadores: [] };
-let sel = { veic: '', mom: '', foto: null, tirada: 0 };
+let lista = JSON.parse(LS.get('uso_lista', 'null')) || { veiculos: [], operadores: [], implementos: [] };
+let sel = { veic: '', mom: '', foto: null, tirada: 0, impl: '' };
 
 /* ---------- IndexedDB: fila de envios (suporta fotos) ---------- */
 let dbp;
@@ -134,21 +141,31 @@ function montarVeiculos() {
     const bt = document.createElement('button'); bt.type = 'button';
     bt.textContent = v.id; if (v.detalhe) { const s = document.createElement('small'); s.textContent = v.detalhe; bt.appendChild(s); }
     if (sel.veic === v.id) bt.className = 'sel';
-    bt.onclick = () => { sel.veic = v.id; montarVeiculos(); atualizar(); };
+    bt.onclick = () => { if (sel.veic !== v.id) sel.impl = ''; sel.veic = v.id; montarVeiculos(); montarImpl(); atualizar(); };
     box.appendChild(bt);
   });
   if (!itens.length) { box.textContent = lista.veiculos.length ? 'Nenhum veículo com esse número.' : 'Lista ainda não carregada. Abra o aplicativo uma vez com sinal.'; }
+}
+function usaImpl() { const v = lista.veiculos.find(x => x.id === sel.veic); return !!(v && v.impl) && (lista.implementos || []).length > 0; }
+function montarImpl() {
+  const box = $('imps'); box.textContent = '';
+  const mk = (txt, val, cls) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = txt; b.className = (cls || '') + (sel.impl === val ? ' sel' : ''); b.onclick = () => { sel.impl = val; montarImpl(); atualizar(); }; box.appendChild(b); };
+  (lista.implementos || []).forEach(i => mk(i, i));
+  mk('SEM IMPLEMENTO', 'SEM IMPLEMENTO', 'sem');
 }
 function atualizar() {
   $('bIni').classList.toggle('sel', sel.mom === 'INICIO');
   $('bFim').classList.toggle('sel', sel.mom === 'FIM');
   $('bNao').classList.toggle('sel', sel.mom === 'SEM_USO');
   $('p4').style.display = sel.mom === 'SEM_USO' ? 'none' : '';
+  const pedeImpl = usaImpl() && sel.mom !== 'SEM_USO';
+  $('pI').style.display = pedeImpl ? '' : 'none';
+  $('pI').classList.toggle('ok', !!sel.impl);
   $('p1').classList.toggle('ok', !!$('oper').value);
   $('p2').classList.toggle('ok', !!sel.veic);
   $('p3').classList.toggle('ok', !!sel.mom);
   $('p4').classList.toggle('ok', !!sel.foto);
-  $('enviar').disabled = !($('oper').value && sel.veic && sel.mom && (sel.foto || sel.mom === 'SEM_USO'));
+  $('enviar').disabled = !($('oper').value && sel.veic && sel.mom && (sel.foto || sel.mom === 'SEM_USO') && (!pedeImpl || sel.impl));
 }
 $('oper').onchange = () => { LS.set('uso_oper', $('oper').value); atualizar(); };
 $('busca').oninput = montarVeiculos;
@@ -186,13 +203,13 @@ function reduzir(file) {
 /* ---------- enviar: sempre grava no aparelho primeiro; depois tenta subir ---------- */
 $('enviar').onclick = async () => {
   const reg = { id: 'U' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7), codigo: CODIGO(), veiculo: sel.veic,
-                momento: sel.mom, por: $('oper').value, tirada: sel.mom === 'SEM_USO' ? Date.now() : sel.tirada, foto: sel.mom === 'SEM_USO' ? '' : sel.foto, estado: 'pendente' };
+                momento: sel.mom, implemento: (usaImpl() && sel.mom !== 'SEM_USO') ? sel.impl : '', por: $('oper').value, tirada: sel.mom === 'SEM_USO' ? Date.now() : sel.tirada, foto: sel.mom === 'SEM_USO' ? '' : sel.foto, estado: 'pendente' };
   try { await filaPut(reg); } catch (e) { mostrar('⚠️', 'Não consegui guardar no celular', 'Libere espaço no aparelho e tente de novo.'); return; }
   LS.set('uso_ultimo', sel.veic);
   const qual = (sel.mom === 'INICIO' ? 'INÍCIO' : sel.mom === 'SEM_USO' ? 'NÃO USADO HOJE' : 'FIM') + ' · ' + sel.veic;
-  sel = { veic: '', mom: '', foto: null, tirada: 0 };
+  sel = { veic: '', mom: '', foto: null, tirada: 0, impl: '' };
   $('prev').style.display = 'none'; $('prev').src = ''; $('arq').value = ''; $('fotoTxt').textContent = '📷 Tirar a foto'; $('busca').value = '';
-  montarVeiculos(); atualizar();
+  montarVeiculos(); montarImpl(); atualizar();
   const r = await enviarFila();
   if (r.pendentes === 0 && r.erros === 0) mostrar('✅', 'Enviado!', qual);
   else if (r.erros > 0) mostrar('⚠️', 'Guardado, mas há um problema', 'Veja o aviso laranja no topo da tela.');
@@ -243,7 +260,7 @@ async function carregarLista() {
   try {
     const x = await fetch(API() + (API().indexOf('?') > 0 ? '&' : '?') + 'app=uso&lista=1&k=' + encodeURIComponent(CODIGO()));
     const j = await x.json();
-    if (j.ok) { lista = j; LS.set('uso_lista', JSON.stringify(j)); montarOperadores(); montarVeiculos(); }
+    if (j.ok) { lista = j; LS.set('uso_lista', JSON.stringify(j)); montarOperadores(); montarVeiculos(); montarImpl(); atualizar(); }
     else mostrar('⚠️', 'Link incorreto', j.msg || 'Peça o link novamente.');
   } catch (e) { /* sem sinal: usa a lista guardada */ }
 }
@@ -254,8 +271,8 @@ addEventListener('offline', rede);
 setInterval(() => { if (navigator.onLine) enviarFila(); }, 60000);
 document.addEventListener('visibilitychange', () => { if (!document.hidden && navigator.onLine) enviarFila(); });
 
-montarOperadores(); montarVeiculos(); atualizar(); rede(); carregarLista(); enviarFila();
-$('versao').textContent = 'Migrar Soluções · v3';
+montarOperadores(); montarVeiculos(); montarImpl(); atualizar(); rede(); carregarLista(); enviarFila();
+$('versao').textContent = 'Migrar Soluções · v4';
 if ('serviceWorker' in navigator && location.protocol.indexOf('http') === 0 && location.hostname.indexOf('googleusercontent') < 0) {
   navigator.serviceWorker.register('sw.js').catch(() => {});
 }
