@@ -5,9 +5,10 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
 <meta name="theme-color" content="#ffffff">
 <link rel="manifest" href="manifest.json">
+<script>/* encarregado com sessão de RH: o ícone abre onde parou */ try { if (localStorage.getItem('rh_token') && localStorage.getItem('migrar_modulo') === 'rh') location.replace('rh.html'); } catch (e) {}</script>
 <link rel="apple-touch-icon" href="icon-180.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="Frota Migrar">
+<meta name="apple-mobile-web-app-title" content="Migrar">
 <title>Frota Migrar · Utilização</title>
 <style>
   :root { --verde:#111111; --verde2:#0b9a0b; --laranja:#e65c00; --azul:#02bdfb; --cinza:#f1f3f2; --texto:#111111; --borda:#d5dbd7; }
@@ -53,12 +54,16 @@
   #aviso p { font-size:19px; max-width:420px; }
   #aviso button { margin-top:24px; padding:18px 40px; font-size:22px; font-weight:800; border-radius:14px; border:0; background:#fff; color:var(--verde); }
   .peq { font-size:14px; opacity:.7; text-align:center; margin-top:8px; }
+  .modulos { display:grid; grid-template-columns:1fr 1fr; gap:8px; margin:0 0 14px; }
+  .modulos a { text-align:center; padding:12px 6px; font-size:17px; font-weight:800; border-radius:12px; border:2px solid #d5dbd7; background:#f1f3f2; color:#111; text-decoration:none; }
+  .modulos a.ativo { background:#111; color:#fff; border-color:#111; }
 </style>
 </head>
 <body>
 <header><img src="logo-migrar.png" alt="Migrar Soluções"><small id="rede"></small></header>
 <div class="faixa"></div>
 <main>
+  <nav class="modulos" id="modulos" style="display:none"><a class="ativo" href="./">🚜 Máquina</a><a href="rh.html">👷 Equipe</a></nav>
   <div class="titulo">Registro de utilização da frota</div>
   <div id="fila"></div>
 
@@ -86,6 +91,7 @@
 
   <button id="enviar" disabled>ENVIAR</button>
   <div class="peq" id="versao"></div>
+  <div class="peq" id="linkRh"><a href="rh.html" style="color:inherit">Sou encarregado: apontamento da equipe</a></div>
 </main>
 
 <div id="aviso"><div class="grande" id="avIcone"></div><h3 id="avTit"></h3><p id="avTxt"></p><button id="avOk">OK</button></div>
@@ -278,7 +284,8 @@ setInterval(() => { if (navigator.onLine) enviarFila(); }, 60000);
 document.addEventListener('visibilitychange', () => { if (!document.hidden && navigator.onLine) enviarFila(); });
 
 montarOperadores(); montarVeiculos(); montarImpl(); atualizar(); rede(); carregarLista(); enviarFila();
-$('versao').textContent = 'Migrar Soluções · v5';
+$('versao').textContent = 'Migrar Soluções · v6';
+try { localStorage.setItem('migrar_modulo', 'frota'); if (localStorage.getItem('rh_token')) { $('modulos').style.display = 'grid'; $('linkRh').style.display = 'none'; } } catch (e) {}
 if ('serviceWorker' in navigator && location.protocol.indexOf('http') === 0 && location.hostname.indexOf('googleusercontent') < 0) {
   navigator.serviceWorker.register('sw.js').catch(() => {});
 }
