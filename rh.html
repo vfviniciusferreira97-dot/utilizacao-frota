@@ -69,6 +69,23 @@
   .modulos { display:grid; grid-template-columns:1fr 1fr; gap:8px; margin:0 0 14px; }
   .modulos a { text-align:center; padding:12px 6px; font-size:17px; font-weight:800; border-radius:12px; border:2px solid #d5dbd7; background:#f1f3f2; color:#111; text-decoration:none; }
   .modulos a.ativo { background:#111; color:#fff; border-color:#111; }
+  .abas.tres { grid-template-columns:1fr 1fr 1fr; } .abas.tres button { font-size:15px; padding:13px 4px; }
+  .cad { display:flex; align-items:center; justify-content:space-between; gap:8px; padding:9px 0; border-bottom:1px solid #eef1ee; }
+  .cad:last-child { border-bottom:0; }
+  .cad .nome { font-size:16px; line-height:1.2; } .cad .nome small { display:block; font-size:12px; color:#777; }
+  .cad button, .mov button { flex:none; padding:8px 10px; font-size:14px; font-weight:700; border-radius:10px; border:2px solid var(--borda); background:#fff; }
+  .cad.desl .nome { color:#999; }
+  .filtros { display:grid; grid-template-columns:1fr auto; gap:8px; align-items:center; margin:8px 0; }
+  .filtros select { font-size:16px; padding:9px; } .filtros label { font-size:14px; display:flex; gap:6px; align-items:center; }
+  .ops { display:grid; grid-template-columns:1fr 1fr 1fr; gap:6px; margin-bottom:6px; }
+  .ops button { padding:11px 4px; font-size:15px; font-weight:800; border-radius:10px; border:2px solid var(--borda); background:var(--cinza); }
+  .ops button.sel { background:var(--preto); color:#fff; border-color:var(--preto); }
+  .ops button.perigo.sel { background:#c62828; border-color:#c62828; }
+  #cForm { border-color:var(--preto); }
+  #cfAlerta { color:#a00; font-size:15px; margin-top:8px; }
+  .mov { display:flex; justify-content:space-between; gap:8px; align-items:center; padding:7px 0; border-bottom:1px solid #eef1ee; font-size:14px; }
+  .mov.desfeita span { text-decoration:line-through; color:#999; }
+  .mov small { display:block; color:#888; }
 </style>
 </head>
 <body>
@@ -89,7 +106,7 @@
   <section id="telaApp" class="oculto">
     <div class="titulo"><span id="quem"></span><button id="bSair">Sair deste aparelho</button></div>
     <div id="fila"></div>
-    <div class="abas"><button id="aCham" class="sel">CHAMADA</button><button id="aAtes">ATESTADO</button></div>
+    <div class="abas" id="abas"><button id="aCham" class="sel">CHAMADA</button><button id="aAtes">ATESTADO</button><button id="aCad" class="oculto">CADASTRO</button></div>
 
     <div class="passo" id="pEquipe"><h2>Equipe</h2><select id="equipe"></select></div>
 
@@ -129,6 +146,27 @@
       <button class="enviar" id="bEnviarAt" disabled>ENVIAR ATESTADO</button>
     </div>
 
+    <!-- CADASTRO (só perfil RH; precisa de sinal) -->
+    <div id="secCad" class="oculto">
+      <button class="enviar" id="cAdmitir" style="padding:16px;font-size:20px;margin-bottom:14px">+ ADMITIR COLABORADOR</button>
+      <div class="passo oculto" id="cForm">
+        <h2 id="cfTit"></h2>
+        <div class="ops oculto" id="cfOps"><button type="button" data-op="transferir">Transferir</button><button type="button" data-op="funcao">Função</button><button type="button" data-op="desligar" class="perigo">Desligar</button></div>
+        <div id="cfNomeBox"><div class="rot">Nome completo (como na folha)</div><input type="text" id="cfNome" autocomplete="off" maxlength="80"></div>
+        <div id="cfEqBox"><div class="rot" id="cfEqRot">Equipe</div><select id="cfEq"></select></div>
+        <div id="cfFnBox"><div class="rot">Função</div><input type="text" id="cfFn" list="cfFnLista" autocomplete="off" maxlength="60"><datalist id="cfFnLista"></datalist></div>
+        <div id="cfDataBox"><div class="rot" id="cfDataRot"></div><input type="date" id="cfData"></div>
+        <div class="rot">Observação (opcional)</div><input type="text" id="cfObs" maxlength="200">
+        <div id="cfAlerta"></div>
+        <div class="linha2"><button class="btn2" id="cfCancelar">Cancelar</button><button class="btn2" id="cfOk" style="background:var(--preto);color:#fff">Confirmar</button></div>
+      </div>
+      <div class="passo"><h2>Colaboradores</h2>
+        <input type="text" id="cBusca" placeholder="Procurar pelo nome" autocomplete="off">
+        <div class="filtros"><select id="cFiltroEq"></select><label><input type="checkbox" id="cDesl"> desligados</label></div>
+        <div id="cLista"><div class="peq">Carregando…</div></div></div>
+      <div class="passo"><h2>Últimas movimentações</h2><div id="cMovs" class="hist"></div></div>
+    </div>
+
     <div class="passo" style="margin-top:14px"><h2>Enviados neste aparelho</h2><div class="hist" id="hist"></div></div>
   </section>
   <div class="peq" id="versao"></div>
@@ -137,7 +175,7 @@
 
 <script>
 const SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbyKQmd-Ljy8RWci2Cp4vw-U2TDwyIha-HFq5Ax9_nouhrBW_L8EoV9VctYPqfemmaEK/exec';
-const VERSAO = 'RH v1.2';
+const VERSAO = 'RH v1.3';
 try { localStorage.setItem('migrar_modulo', 'rh'); } catch (e) {}
 const $ = id => document.getElementById(id);
 const LS = { get(k, d) { try { const v = localStorage.getItem(k); return v === null ? d : v; } catch (e) { return d; } },
@@ -174,13 +212,19 @@ function telas() {
 function montarApp() {
   $('quem').textContent = lista.nome;
   const sel = $('equipe'); sel.length = 0;
-  lista.equipes.forEach(e => { const o = document.createElement('option'); o.value = e.equipe; o.textContent = e.equipe + ' (' + e.colaboradores.length + ')' + (e.cobertura ? ' · cobertura' + (e.cobertura.ate ? ' até ' + e.cobertura.ate.split('-').reverse().slice(0, 2).join('/') : '') : ''); sel.appendChild(o); });
+  const hojeIso = iso(new Date());
+  lista.equipes.forEach(e => { const o = document.createElement('option'); o.value = e.equipe; o.textContent = e.equipe + ' (' + e.colaboradores.filter(c => !c.dias || c.dias.indexOf(hojeIso) >= 0).length + ')' + (e.cobertura ? ' · cobertura' + (e.cobertura.ate ? ' até ' + e.cobertura.ate.split('-').reverse().slice(0, 2).join('/') : '') : ''); sel.appendChild(o); });
   if (!lista.equipes.some(e => e.equipe === est.equipe)) est.equipe = lista.equipes.length ? lista.equipes[0].equipe : '';
   sel.value = est.equipe;
-  $('pEquipe').classList.toggle('oculto', lista.equipes.length < 2);
+  $('pEquipe').classList.toggle('oculto', aba === 'cad' || lista.equipes.length < 2);
+  $('abas').classList.toggle('tres', lista.perfil === 'RH');
+  $('aCad').classList.toggle('oculto', lista.perfil !== 'RH');
+  if (lista.perfil !== 'RH' && aba === 'cad') irAba('cham');
   montarDias(); montarLista(); montarHe(); montarAtes(); historico();
 }
-function colabs() { const e = (lista.equipes || []).find(x => x.equipe === est.equipe); return e ? e.colaboradores : []; }
+/* colaboradores da equipe NO DIA escolhido (transferências/admissões/desligamentos vêm com "dias") */
+function colabsTodos() { const e = (lista.equipes || []).find(x => x.equipe === est.equipe); return e ? e.colaboradores : []; }
+function colabs() { return colabsTodos().filter(c => !c.dias || c.dias.indexOf(est.data) >= 0); }
 
 function montarDias() {
   const box = $('dias'); box.textContent = '';
@@ -193,7 +237,7 @@ function montarDias() {
     b.textContent = k === 0 ? 'Hoje' : k === 1 ? 'Ontem' : String(d.getDate()).padStart(2, '0') + '/' + String(d.getMonth() + 1).padStart(2, '0');
     const sm = document.createElement('small'); sm.textContent = SEM[d.getDay()]; b.appendChild(sm);
     if (s === est.data) b.className = 'sel';
-    b.onclick = () => { est.data = s; est.sit = {}; montarDias(); montarLista(); };
+    b.onclick = () => { est.data = s; est.sit = {}; const ok = colabs().map(c => c.nome); est.he = est.he.filter(h => ok.indexOf(h.c) >= 0); montarDias(); montarLista(); montarHe(); };
     box.appendChild(b);
   }
   const td = tipoDia(est.data);
@@ -247,8 +291,17 @@ $('equipe').onchange = () => { est.equipe = $('equipe').value; LS.set('rh_equipe
 $('obs').oninput = validar;
 
 /* ---------- abas ---------- */
-$('aCham').onclick = () => { $('aCham').classList.add('sel'); $('aAtes').classList.remove('sel'); $('secCham').classList.remove('oculto'); $('secAtes').classList.add('oculto'); };
-$('aAtes').onclick = () => { $('aAtes').classList.add('sel'); $('aCham').classList.remove('sel'); $('secAtes').classList.remove('oculto'); $('secCham').classList.add('oculto'); };
+let aba = 'cham';
+function irAba(a) {
+  aba = a;
+  [['cham', 'aCham', 'secCham'], ['ates', 'aAtes', 'secAtes'], ['cad', 'aCad', 'secCad']].forEach(([k, b, sec]) => {
+    $(b).classList.toggle('sel', k === a); $(sec).classList.toggle('oculto', k !== a); });
+  $('pEquipe').classList.toggle('oculto', a === 'cad' || lista.equipes.length < 2);
+  if (a === 'cad') cadCarregar();
+}
+$('aCham').onclick = () => irAba('cham');
+$('aAtes').onclick = () => irAba('ates');
+$('aCad').onclick = () => irAba('cad');
 
 /* ---------- enviar chamada ---------- */
 $('bEnviar').onclick = async () => {
@@ -265,7 +318,7 @@ $('bEnviar').onclick = async () => {
 function montarAtes() {
   const s = $('atColab'); s.length = 0;
   const o0 = document.createElement('option'); o0.value = ''; o0.textContent = 'Escolha o colaborador'; s.appendChild(o0);
-  colabs().forEach(c => { const o = document.createElement('option'); o.value = c.nome; o.textContent = c.nome; s.appendChild(o); });
+  colabsTodos().forEach(c => { const o = document.createElement('option'); o.value = c.nome; o.textContent = c.nome; s.appendChild(o); });
   if (!$('atDe').value) $('atDe').value = iso(new Date());
   validarAt();
 }
@@ -334,6 +387,119 @@ function painelFila(resto) {
 function anotar(txt) { const h = JSON.parse(LS.get('rh_hist', '[]')); h.unshift(new Date().toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) + ' · ' + txt); LS.set('rh_hist', JSON.stringify(h.slice(0, 15))); historico(); }
 function historico() { const b = $('hist'); b.textContent = ''; const h = JSON.parse(LS.get('rh_hist', '[]'));
   if (!h.length) b.textContent = 'Nada enviado ainda.'; h.forEach(t => { const d = document.createElement('div'); d.textContent = t; b.appendChild(d); }); }
+
+
+/* ---------- cadastro (perfil RH; online, sem fila) ---------- */
+let cad = null, cf = null;   // cf = formulário aberto { op, colab, id }
+async function chamarRh(corpo) {
+  if (!navigator.onLine) return { ok: false, fatal: true, msg: 'Sem sinal. O cadastro precisa de internet.' };
+  try {
+    const x = await fetch(SCRIPT_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify(Object.assign({ app: 'rh', token: LS.get('rh_token', '') }, corpo)) });
+    const j = await x.json();
+    if (j.sessao) { LS.del('rh_token'); telas(); }
+    return j;
+  } catch (e) { return { ok: false, msg: 'Sem conexão com o servidor. Tente de novo.' }; }
+}
+async function cadCarregar() {
+  const j = await chamarRh({ acao: 'cad_lista' });
+  if (!j.ok) { $('cLista').textContent = j.msg || 'Não consegui carregar.'; return; }
+  cad = j;
+  const f = $('cFiltroEq'), atual = f.value; f.length = 0;
+  [['', 'Todas as equipes']].concat(cad.equipes.map(e => [e, e])).forEach(([v, t]) => { const o = document.createElement('option'); o.value = v; o.textContent = t; f.appendChild(o); });
+  f.value = cad.equipes.indexOf(atual) >= 0 ? atual : '';
+  const dl = $('cfFnLista'); dl.textContent = '';
+  cad.funcoes.forEach(fn => { const o = document.createElement('option'); o.value = fn; dl.appendChild(o); });
+  cadLista(); cadMovs();
+}
+function cadLista() {
+  const box = $('cLista'); box.textContent = '';
+  if (!cad) return;
+  const q = $('cBusca').value.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
+  const eq = $('cFiltroEq').value, desl = $('cDesl').checked;
+  const itens = cad.colaboradores.filter(c => c.ativo !== desl && (!eq || c.equipe === eq) &&
+    (!q || c.nome.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().indexOf(q) >= 0));
+  if (!itens.length) { box.textContent = desl ? 'Nenhum desligado.' : 'Ninguém encontrado.'; return; }
+  itens.forEach(c => {
+    const l = document.createElement('div'); l.className = 'cad' + (c.ativo ? '' : ' desl');
+    const n = document.createElement('div'); n.className = 'nome'; n.textContent = c.nome;
+    const s = document.createElement('small'); s.textContent = c.equipe + (c.funcao ? ' · ' + c.funcao : ''); n.appendChild(s);
+    const b = document.createElement('button'); b.type = 'button'; b.textContent = c.ativo ? 'Alterar' : 'Readmitir';
+    b.onclick = () => abrirForm(c.ativo ? 'transferir' : 'admitir', c);
+    l.appendChild(n); l.appendChild(b); box.appendChild(l);
+  });
+  const t = document.createElement('div'); t.className = 'peq'; t.textContent = itens.length + ' colaborador(es)'; box.appendChild(t);
+}
+function cadMovs() {
+  const box = $('cMovs'); box.textContent = '';
+  if (!cad.movs.length) { box.textContent = 'Nenhuma movimentação ainda.'; return; }
+  cad.movs.forEach(m => {
+    const d = document.createElement('div'); d.className = 'mov' + (m.situacao === 'ATIVA' ? '' : ' desfeita');
+    const sp = document.createElement('span'); sp.textContent = m.nome + ' · ' + m.texto;
+    const sm = document.createElement('small'); sm.textContent = m.quando + ' · ' + m.por + (m.situacao === 'ATIVA' ? '' : ' · desfeita'); sp.appendChild(sm);
+    d.appendChild(sp);
+    if (m.podeDesfazer) { const b = document.createElement('button'); b.type = 'button'; b.textContent = 'Desfazer';
+      b.onclick = async () => {
+        if (!confirm('Desfazer: ' + m.nome + ' · ' + m.texto + '?')) return;
+        b.disabled = true; const j = await chamarRh({ acao: 'cad_desfazer', mov: m.id });
+        if (j.ok) { mostrar('↩️', 'Desfeito', j.msg || ''); cadCarregar(); carregarLista(); } else { b.disabled = false; mostrar('⚠️', 'Não deu', j.msg || ''); }
+      }; d.appendChild(b); }
+    box.appendChild(d);
+  });
+}
+const TITULOS = { admitir: 'Admitir colaborador', transferir: 'Transferir de equipe', funcao: 'Mudar a função', desligar: 'Desligar colaborador' };
+const ROT_DATA = { admitir: 'Começa a trabalhar em', transferir: 'Na nova equipe a partir de', desligar: 'Último dia de trabalho' };
+function abrirForm(op, c) {
+  cf = { op, colab: c || null, id: novoId() };
+  $('cfNome').value = c ? c.nome : ''; $('cfFn').value = c ? c.funcao : ''; $('cfObs').value = ''; $('cfData').value = cad.hoje;
+  const sel = $('cfEq'); sel.length = 0;
+  const o0 = document.createElement('option'); o0.value = ''; o0.textContent = 'Escolha a equipe'; sel.appendChild(o0);
+  cad.equipes.forEach(e => { const o = document.createElement('option'); o.value = e; o.textContent = e; sel.appendChild(o); });
+  const d = new Date(cad.hoje + 'T12:00:00');
+  $('cfData').min = iso(new Date(d.getFullYear(), d.getMonth(), d.getDate() - cad.limites.retro));
+  $('cfData').max = iso(new Date(d.getFullYear(), d.getMonth(), d.getDate() + cad.limites.futuro));
+  $('cForm').classList.remove('oculto'); $('cAdmitir').classList.add('oculto');
+  formOp(op);
+  $('cForm').scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+function formOp(op) {
+  cf.op = op; cf.id = novoId();
+  const c = cf.colab, readm = op === 'admitir' && c;
+  $('cfTit').textContent = readm ? 'Readmitir ' + c.nome : c ? c.nome : TITULOS[op];
+  $('cfOps').classList.toggle('oculto', !c || op === 'admitir');
+  $('cfOps').querySelectorAll('button').forEach(b => b.classList.toggle('sel', b.dataset.op === op));
+  $('cfNomeBox').classList.toggle('oculto', !!c);
+  $('cfEqBox').classList.toggle('oculto', !(op === 'admitir' || op === 'transferir'));
+  $('cfEqRot').textContent = op === 'transferir' ? 'Para qual equipe? (hoje: ' + c.equipe + ')' : 'Equipe';
+  Array.from($('cfEq').options).forEach(o => { o.disabled = op === 'transferir' && o.value === c.equipe; });
+  $('cfEq').value = readm ? c.equipe : '';
+  $('cfFnBox').classList.toggle('oculto', !(op === 'admitir' || op === 'funcao'));
+  if (op === 'funcao') $('cfFn').value = '';
+  $('cfDataBox').classList.toggle('oculto', op === 'funcao');
+  $('cfDataRot').textContent = ROT_DATA[op] || '';
+  $('cfAlerta').textContent = op === 'desligar' ? 'O colaborador sai da lista do encarregado a partir do dia seguinte ao último dia. Dá para desfazer em até ' + cad.limites.desfazer + ' dias.' : '';
+  $('cfOk').textContent = op === 'desligar' ? 'Confirmar desligamento' : 'Confirmar';
+}
+$('cfOps').querySelectorAll('button').forEach(b => b.onclick = () => formOp(b.dataset.op));
+$('cAdmitir').onclick = () => { if (cad) abrirForm('admitir', null); };
+$('cfCancelar').onclick = () => { cf = null; $('cForm').classList.add('oculto'); $('cAdmitir').classList.remove('oculto'); };
+$('cfOk').onclick = async () => {
+  if (!cf) return;
+  const corpo = { acao: 'cad_mov', id: cf.id, op: cf.op, nome: cf.colab ? cf.colab.nome : $('cfNome').value.trim(),
+                  equipe: $('cfEq').value, funcao: $('cfFn').value.trim(), data: $('cfData').value, obs: $('cfObs').value.trim() };
+  if (!corpo.nome) return mostrar('⚠️', 'Falta o nome', '');
+  if ((cf.op === 'admitir' || cf.op === 'transferir') && !corpo.equipe) return mostrar('⚠️', 'Escolha a equipe', '');
+  if ((cf.op === 'admitir' || cf.op === 'funcao') && !corpo.funcao) return mostrar('⚠️', 'Informe a função', '');
+  if (cf.op !== 'funcao' && !corpo.data) return mostrar('⚠️', 'Informe a data', '');
+  $('cfOk').disabled = true;
+  const j = await chamarRh(corpo);
+  $('cfOk').disabled = false;
+  if (j.ok) {
+    mostrar('✅', 'Feito', (j.repetido ? 'Já estava registrado.' : (j.nome || '') + '\n' + (j.msg || '')) + (j.aviso ? '\n\n⚠️ ' + j.aviso : ''));
+    $('cfCancelar').onclick(); cadCarregar(); carregarLista();
+  } else mostrar('⚠️', 'Não foi gravado', j.msg || 'Tente de novo.');
+};
+$('cBusca').oninput = cadLista; $('cFiltroEq').onchange = cadLista; $('cDesl').onchange = cadLista;
 
 /* ---------- login / lista ---------- */
 $('bEntrar').onclick = async () => {
