@@ -57,6 +57,9 @@
   .modulos { display:grid; grid-template-columns:1fr 1fr; gap:8px; margin:0 0 14px; }
   .modulos a { text-align:center; padding:12px 6px; font-size:17px; font-weight:800; border-radius:12px; border:2px solid #d5dbd7; background:#f1f3f2; color:#111; text-decoration:none; }
   .modulos a.ativo { background:#111; color:#fff; border-color:#111; }
+  .notcard { background:#fff8e1; border:2px solid #ffcc80; border-radius:16px; padding:12px 14px; margin-bottom:14px; font-size:16px; line-height:1.35; }
+  .notcard b { display:block; font-size:17px; margin-bottom:4px; }
+  .notcard button { margin-top:10px; width:100%; padding:13px; font-size:18px; font-weight:800; border-radius:12px; border:0; background:#e65c00; color:#fff; }
 </style>
 </head>
 <body>
@@ -69,6 +72,8 @@
 
   <div class="passo" id="p1"><h2><span class="num">1</span> Quem é você?</h2>
     <select id="oper"><option value="">Escolha o seu nome</option></select></div>
+
+  <div class="notcard" id="notCard" style="display:none"><b>🔔 Lembrete de km no celular</b><span id="notTxt"></span><button id="notBtn">ATIVAR AVISOS</button></div>
 
   <div class="passo" id="p2"><h2><span class="num">2</span> Qual máquina ou veículo?</h2>
     <input type="text" id="busca" placeholder="Digite para procurar (ex.: 01)" autocomplete="off">
@@ -96,6 +101,7 @@
 
 <div id="aviso"><div class="grande" id="avIcone"></div><h3 id="avTit"></h3><p id="avTxt"></p><button id="avOk">OK</button></div>
 
+<script src="avisos.js"></script>
 <script>
 const SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbyKQmd-Ljy8RWci2Cp4vw-U2TDwyIha-HFq5Ax9_nouhrBW_L8EoV9VctYPqfemmaEK/exec';
 const CODIGO_INICIAL = 'MIGRAR-2026';
@@ -178,7 +184,7 @@ function atualizar() {
   $('p4').classList.toggle('ok', !!sel.foto && !!leituraNum());
   $('enviar').disabled = !($('oper').value && sel.veic && sel.mom && (sel.mom === 'SEM_USO' || (sel.foto && leituraNum())) && (!pedeImpl || sel.impl));
 }
-$('oper').onchange = () => { LS.set('uso_oper', $('oper').value); atualizar(); };
+$('oper').onchange = () => { LS.set('uso_oper', $('oper').value); atualizar(); notMostrar(); if (window.MigrarAvisos && MigrarAvisos.estado() === 'granted') notRegistrar(false); };
 $('busca').oninput = montarVeiculos;
 $('leit').oninput = atualizar;
 $('bIni').onclick = () => { sel.mom = 'INICIO'; atualizar(); };
@@ -263,6 +269,39 @@ function painelFila(resto) {
   if (pend.length) { const b = document.createElement('button'); b.textContent = 'Tentar enviar agora'; b.onclick = enviarFila; f.appendChild(b); }
 }
 
+/* ---------- avisos no celular (lembrete de km) ---------- */
+function notMostrar() {
+  const c = $('notCard'), op = $('oper').value, est = window.MigrarAvisos ? MigrarAvisos.estado() : 'sem-suporte';
+  const pronto = est === 'granted' && LS.get('not_oper', '') === op && LS.get('not_tok', '');
+  if (!op || pronto || est === 'sem-suporte') { c.style.display = 'none'; return; }
+  c.style.display = 'block';
+  $('notBtn').style.display = (est === 'default' || est === 'granted') ? 'block' : 'none';
+  $('notTxt').textContent = est === 'instalar'
+    ? 'No iPhone, o aviso só funciona com o app instalado: no Safari toque em Compartilhar > Adicionar à Tela de Início e abra pelo ícone.'
+    : est === 'denied'
+      ? 'Os avisos estão bloqueados neste celular. Libere em Configurações > Notificações para receber o lembrete do km.'
+      : 'Receba um lembrete às 7h se faltar o km inicial e às 17h30 se faltar o km final.';
+}
+async function notRegistrar(pedir) {
+  const op = $('oper').value;
+  if (!op || !window.MigrarAvisos) return;
+  if (!pedir && !navigator.onLine) return;
+  try {
+    const tok = await MigrarAvisos.obterToken(pedir);
+    const x = await fetch(API(), { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify({ app: 'avisos', acao: 'registrar', papel: 'operador', nome: op, codigo: CODIGO(), fcm: tok, aparelho: MigrarAvisos.aparelho() }) });
+    const j = await x.json();
+    if (j.ok) {
+      LS.set('not_oper', op); LS.set('not_tok', tok); LS.set('not_dia', new Date().toDateString());
+      if (pedir) mostrar('🔔', 'Avisos ativados', 'Pronto, ' + op.split(' ')[0] + '! Você recebe um lembrete se faltar o km inicial ou final.');
+    } else if (pedir) mostrar('⚠️', 'Não deu para ativar', j.msg || 'Tente de novo.');
+  } catch (e) {
+    if (pedir) mostrar('🔔', 'Avisos não ativados', e.message === 'negado' ? 'Você não permitiu os avisos. Dá para liberar depois nas configurações do celular.' : (e.message || 'Tente de novo com sinal.'));
+  }
+  notMostrar();
+}
+$('notBtn').onclick = () => notRegistrar(true);
+
 function mostrar(ic, tit, txt) { $('avIcone').textContent = ic; $('avTit').textContent = tit; $('avTxt').textContent = txt; $('avTxt').style.whiteSpace = 'pre-line'; $('aviso').style.display = 'flex'; }
 $('avOk').onclick = () => { $('aviso').style.display = 'none'; };
 
@@ -284,7 +323,10 @@ setInterval(() => { if (navigator.onLine) enviarFila(); }, 60000);
 document.addEventListener('visibilitychange', () => { if (!document.hidden && navigator.onLine) enviarFila(); });
 
 montarOperadores(); montarVeiculos(); montarImpl(); atualizar(); rede(); carregarLista(); enviarFila();
-$('versao').textContent = 'Migrar Soluções · v6.1';
+notMostrar();
+/* renova o registro do aviso 1x por dia (o token do celular pode mudar) */
+if (window.MigrarAvisos && MigrarAvisos.estado() === 'granted' && LS.get('not_dia', '') !== new Date().toDateString()) setTimeout(() => notRegistrar(false), 4000);
+$('versao').textContent = 'Migrar Soluções · v7';
 try { localStorage.setItem('migrar_modulo', 'frota'); if (localStorage.getItem('rh_token')) { $('modulos').style.display = 'grid'; $('linkRh').style.display = 'none'; } } catch (e) {}
 if ('serviceWorker' in navigator && location.protocol.indexOf('http') === 0 && location.hostname.indexOf('googleusercontent') < 0) {
   navigator.serviceWorker.register('sw.js').catch(() => {});
