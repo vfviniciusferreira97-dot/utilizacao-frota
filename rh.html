@@ -86,6 +86,9 @@
   .mov { display:flex; justify-content:space-between; gap:8px; align-items:center; padding:7px 0; border-bottom:1px solid #eef1ee; font-size:14px; }
   .mov.desfeita span { text-decoration:line-through; color:#999; }
   .mov small { display:block; color:#888; }
+  .notcard { background:#fff8e1; border:2px solid #ffcc80; border-radius:16px; padding:12px 14px; margin-bottom:14px; font-size:16px; line-height:1.35; }
+  .notcard b { display:block; font-size:17px; margin-bottom:4px; }
+  .notcard button { margin-top:10px; width:100%; padding:13px; font-size:18px; font-weight:800; border-radius:12px; border:0; background:#e65c00; color:#fff; }
 </style>
 </head>
 <body>
@@ -106,6 +109,7 @@
   <section id="telaApp" class="oculto">
     <div class="titulo"><span id="quem"></span><button id="bSair">Sair deste aparelho</button></div>
     <div id="fila"></div>
+    <div class="notcard" id="notCard" style="display:none"><b id="notTit">🔔 Aviso de chamada pendente</b><span id="notTxt"></span><button id="notBtn">ATIVAR AVISOS</button></div>
     <div class="abas" id="abas"><button id="aCham" class="sel">CHAMADA</button><button id="aAtes">ATESTADO</button><button id="aCad" class="oculto">CADASTRO</button></div>
 
     <div class="passo" id="pEquipe"><h2>Equipe</h2><select id="equipe"></select></div>
@@ -173,9 +177,10 @@
 </main>
 <div id="aviso"><div class="grande" id="avIcone"></div><h3 id="avTit"></h3><p id="avTxt"></p><button id="avOk">OK</button></div>
 
+<script src="avisos.js"></script>
 <script>
 const SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbyKQmd-Ljy8RWci2Cp4vw-U2TDwyIha-HFq5Ax9_nouhrBW_L8EoV9VctYPqfemmaEK/exec';
-const VERSAO = 'RH v1.3.1';
+const VERSAO = 'RH v1.4';
 try { localStorage.setItem('migrar_modulo', 'rh'); } catch (e) {}
 const $ = id => document.getElementById(id);
 const LS = { get(k, d) { try { const v = localStorage.getItem(k); return v === null ? d : v; } catch (e) { return d; } },
@@ -221,6 +226,7 @@ function montarApp() {
   $('aCad').classList.toggle('oculto', lista.perfil !== 'RH');
   if (lista.perfil !== 'RH' && aba === 'cad') irAba('cham');
   montarDias(); montarLista(); montarHe(); montarAtes(); historico();
+  notMostrar();
 }
 /* colaboradores da equipe NO DIA escolhido (transferências/admissões/desligamentos vêm com "dias") */
 function colabsTodos() { const e = (lista.equipes || []).find(x => x.equipe === est.equipe); return e ? e.colaboradores : []; }
@@ -514,7 +520,13 @@ $('bEntrar').onclick = async () => {
   } catch (e) { mostrar('📶', 'Sem conexão', 'Tente de novo com sinal.'); }
   $('bEntrar').disabled = false;
 };
-$('bSair').onclick = () => { if (!confirm('Sair deste aparelho? Envios guardados continuam na fila.')) return; LS.del('rh_token'); LS.del('rh_lista'); lista = null; telas(); };
+$('bSair').onclick = () => {
+  if (!confirm('Sair deste aparelho? Envios guardados continuam na fila.')) return;
+  const t = LS.get('rh_token', ''), fcm = LS.get('not_fcm', '');
+  if (t && fcm && navigator.onLine) fetch(SCRIPT_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+    body: JSON.stringify({ app: 'rh', acao: 'aviso_registrar', token: t, fcm: fcm, remover: true }) }).catch(() => {});   // este celular para de receber os avisos dessa pessoa
+  LS.del('rh_token'); LS.del('rh_lista'); LS.del('not_rh'); lista = null; telas();
+};
 async function carregarLista() {
   const t = LS.get('rh_token', ''); if (!t || !navigator.onLine) return;
   try {
@@ -524,6 +536,44 @@ async function carregarLista() {
     else if (j.sessao) { LS.del('rh_token'); telas(); }
   } catch (e) { /* sem sinal: usa a lista guardada */ }
 }
+
+/* ---------- avisos no celular ---------- */
+function notMostrar() {
+  const c = $('notCard'); if (!c || !lista) return;
+  const est = window.MigrarAvisos ? MigrarAvisos.estado() : 'sem-suporte';
+  const pronto = est === 'granted' && LS.get('not_rh', '') === LS.get('rh_token', '');
+  if (pronto || est === 'sem-suporte') { c.style.display = 'none'; return; }
+  c.style.display = 'block';
+  const rh = lista.perfil === 'RH';
+  $('notTit').textContent = rh ? '🔔 Resumo dos avisos no seu celular' : '🔔 Aviso de chamada pendente';
+  $('notBtn').style.display = (est === 'default' || est === 'granted') ? 'block' : 'none';
+  $('notTxt').textContent = est === 'instalar'
+    ? 'No iPhone, o aviso só funciona com o app instalado: no Safari toque em Compartilhar > Adicionar à Tela de Início e abra pelo ícone.'
+    : est === 'denied'
+      ? 'Os avisos estão bloqueados neste celular. Libere em Configurações > Notificações.'
+      : rh ? 'Receba no celular o resumo de quem ficou pendente (km e chamadas) depois de cada rodada de avisos.'
+           : 'Receba um lembrete às 9h e às 16h se a chamada da sua equipe ainda não foi enviada.';
+}
+async function notRegistrar(pedir) {
+  const t = LS.get('rh_token', '');
+  if (!t || !window.MigrarAvisos) return;
+  if (!pedir && !navigator.onLine) return;
+  try {
+    const fcm = await MigrarAvisos.obterToken(pedir);
+    const x = await fetch(SCRIPT_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify({ app: 'rh', acao: 'aviso_registrar', token: t, fcm: fcm, aparelho: MigrarAvisos.aparelho() }) });
+    const j = await x.json();
+    if (j.ok) {
+      LS.set('not_rh', t); LS.set('not_fcm', fcm); LS.set('not_dia', new Date().toDateString());
+      if (pedir) mostrar('🔔', 'Avisos ativados', j.papel === 'admin' ? 'Você vai receber o resumo das pendências depois de cada rodada.' : 'Você vai receber um lembrete se a chamada da equipe estiver pendente.');
+    } else if (j.sessao) { LS.del('rh_token'); telas(); }
+    else if (pedir) mostrar('⚠️', 'Não deu para ativar', j.msg || 'Tente de novo.');
+  } catch (e) {
+    if (pedir) mostrar('🔔', 'Avisos não ativados', e.message === 'negado' ? 'Você não permitiu os avisos. Dá para liberar depois nas configurações do celular.' : (e.message || 'Tente de novo com sinal.'));
+  }
+  notMostrar();
+}
+$('notBtn').onclick = () => notRegistrar(true);
 
 function mostrar(ic, tit, txt) { $('avIcone').textContent = ic; $('avTit').textContent = tit; $('avTxt').textContent = txt || ''; $('aviso').style.display = 'flex'; }
 $('avOk').onclick = () => { $('aviso').style.display = 'none'; };
@@ -535,6 +585,7 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden && na
 
 $('versao').textContent = 'Migrar Soluções · ' + VERSAO;
 rede(); telas(); carregarLista(); enviarFila().catch(() => {});
+if (window.MigrarAvisos && MigrarAvisos.estado() === 'granted' && LS.get('rh_token', '') && LS.get('not_dia', '') !== new Date().toDateString()) setTimeout(() => notRegistrar(false), 4000);
 if ('serviceWorker' in navigator && location.protocol.indexOf('http') === 0) navigator.serviceWorker.register('sw.js').catch(() => {});
 </script>
 </body>
