@@ -85,11 +85,11 @@
   <div class="passo" id="p3"><h2><span class="num">3</span> É o início ou o fim do dia?</h2>
     <div class="dois"><button class="ini" id="bIni">INÍCIO</button><button class="fim" id="bFim">FIM</button><button class="nao" id="bNao">NÃO USEI HOJE (sem foto)</button></div></div>
 
-  <div class="passo" id="p4"><h2><span class="num">4</span> Foto do horímetro / hodômetro</h2>
+  <div class="passo" id="p4"><h2><span class="num">4</span> Foto do horímetro / hodômetro <small style="font-weight:600;color:#777">(se o celular tirar foto)</small></h2>
     <label class="foto" for="arq"><span id="fotoTxt">📷 Tirar a foto</span>
       <input type="file" id="arq" accept="image/*" capture="environment"></label>
     <img id="prev" alt="Foto tirada">
-    <div class="peq">A foto precisa mostrar o número bem legível.</div>
+    <div class="peq">A foto precisa mostrar o número bem legível. Se o seu celular não tira foto, pule e só digite o número abaixo.</div>
     <h2 style="margin-top:16px"><span class="num">5</span> Digite o número do horímetro / km</h2>
     <input id="leit" type="text" inputmode="decimal" autocomplete="off" placeholder="Ex.: 12345,6">
     <div class="peq" id="leitMsg">Digite como está no painel (horas ou km). Pode usar vírgula.</div></div>
@@ -181,8 +181,8 @@ function atualizar() {
   $('p1').classList.toggle('ok', !!$('oper').value);
   $('p2').classList.toggle('ok', !!sel.veic);
   $('p3').classList.toggle('ok', !!sel.mom);
-  $('p4').classList.toggle('ok', !!sel.foto && !!leituraNum());
-  $('enviar').disabled = !($('oper').value && sel.veic && sel.mom && (sel.mom === 'SEM_USO' || (sel.foto && leituraNum())) && (!pedeImpl || sel.impl));
+  $('p4').classList.toggle('ok', !!leituraNum());
+  $('enviar').disabled = !($('oper').value && sel.veic && sel.mom && (sel.mom === 'SEM_USO' || leituraNum()) && (!pedeImpl || sel.impl));
 }
 $('oper').onchange = () => { LS.set('uso_oper', $('oper').value); atualizar(); notMostrar(); if (window.MigrarAvisos && MigrarAvisos.estado() === 'granted') notRegistrar(false); };
 $('busca').oninput = montarVeiculos;
@@ -221,7 +221,7 @@ function reduzir(file) {
 /* ---------- enviar: sempre grava no aparelho primeiro; depois tenta subir ---------- */
 $('enviar').onclick = async () => {
   const reg = { id: 'U' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7), codigo: CODIGO(), veiculo: sel.veic,
-                momento: sel.mom, leitura: sel.mom === 'SEM_USO' ? 0 : leituraNum(), implemento: (usaImpl() && sel.mom !== 'SEM_USO') ? sel.impl : '', por: $('oper').value, tirada: sel.mom === 'SEM_USO' ? Date.now() : sel.tirada, foto: sel.mom === 'SEM_USO' ? '' : sel.foto, estado: 'pendente' };
+                momento: sel.mom, leitura: sel.mom === 'SEM_USO' ? 0 : leituraNum(), implemento: (usaImpl() && sel.mom !== 'SEM_USO') ? sel.impl : '', por: $('oper').value, tirada: (sel.mom === 'SEM_USO' || !sel.foto) ? Date.now() : sel.tirada, foto: sel.mom === 'SEM_USO' ? '' : (sel.foto || ''), estado: 'pendente' };
   try { await filaPut(reg); } catch (e) { mostrar('⚠️', 'Não consegui guardar no celular', 'Libere espaço no aparelho e tente de novo.'); return; }
   LS.set('uso_ultimo', sel.veic);
   const qual = (sel.mom === 'INICIO' ? 'INÍCIO' : sel.mom === 'SEM_USO' ? 'NÃO USADO HOJE' : 'FIM') + ' · ' + sel.veic;
@@ -263,7 +263,7 @@ function painelFila(resto) {
   if (!resto.length) { f.style.display = 'none'; return; }
   f.style.display = 'block';
   const pend = resto.filter(r => r.estado !== 'erro'), err = resto.filter(r => r.estado === 'erro');
-  if (pend.length) { const d = document.createElement('div'); d.textContent = '📥 ' + pend.length + ' foto(s) guardada(s) no celular, esperando sinal para enviar.'; f.appendChild(d); }
+  if (pend.length) { const d = document.createElement('div'); d.textContent = '📥 ' + pend.length + ' envio(s) guardado(s) no celular, esperando sinal para enviar.'; f.appendChild(d); }
   err.forEach(r => { const d = document.createElement('div'); d.className = 'erro'; d.textContent = '⚠️ ' + r.veiculo + ' (' + r.momento + '): ' + r.msg; f.appendChild(d);
     const b = document.createElement('button'); b.textContent = 'Apagar este registro'; b.onclick = async () => { await filaDel(r.id); painelFila(await filaTodos()); }; f.appendChild(b); });
   if (pend.length) { const b = document.createElement('button'); b.textContent = 'Tentar enviar agora'; b.onclick = enviarFila; f.appendChild(b); }
@@ -326,7 +326,7 @@ montarOperadores(); montarVeiculos(); montarImpl(); atualizar(); rede(); carrega
 notMostrar();
 /* renova o registro do aviso 1x por dia (o token do celular pode mudar) */
 if (window.MigrarAvisos && MigrarAvisos.estado() === 'granted' && LS.get('not_dia', '') !== new Date().toDateString()) setTimeout(() => notRegistrar(false), 4000);
-$('versao').textContent = 'Migrar Soluções · v7';
+$('versao').textContent = 'Migrar Soluções · v7.1';
 try { localStorage.setItem('migrar_modulo', 'frota'); if (localStorage.getItem('rh_token')) { $('modulos').style.display = 'grid'; $('linkRh').style.display = 'none'; } } catch (e) {}
 if ('serviceWorker' in navigator && location.protocol.indexOf('http') === 0 && location.hostname.indexOf('googleusercontent') < 0) {
   navigator.serviceWorker.register('sw.js').catch(() => {});
