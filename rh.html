@@ -66,8 +66,8 @@
   .hist { font-size:14px; color:#555; } .hist div { padding:4px 0; border-bottom:1px solid #eef1ee; }
   .peq { font-size:13px; opacity:.7; text-align:center; margin-top:8px; }
   .oculto { display:none !important; }
-  .modulos { display:grid; grid-template-columns:1fr 1fr; gap:8px; margin:0 0 14px; }
-  .modulos a { text-align:center; padding:12px 6px; font-size:17px; font-weight:800; border-radius:12px; border:2px solid #d5dbd7; background:#f1f3f2; color:#111; text-decoration:none; }
+  .modulos { display:grid; grid-auto-flow:column; grid-auto-columns:1fr; gap:8px; margin:0 0 14px; }
+  .modulos a { text-align:center; padding:12px 4px; font-size:16px; font-weight:800; border-radius:12px; border:2px solid #d5dbd7; background:#f1f3f2; color:#111; text-decoration:none; }
   .modulos a.ativo { background:#111; color:#fff; border-color:#111; }
   .abas.tres { grid-template-columns:1fr 1fr 1fr; } .abas.tres button { font-size:15px; padding:13px 4px; }
   .cad { display:flex; align-items:center; justify-content:space-between; gap:8px; padding:9px 0; border-bottom:1px solid #eef1ee; }
@@ -95,7 +95,7 @@
 <header><img src="logo-migrar.png" alt="Migrar Soluções"><small id="rede"></small></header>
 <div class="faixa"></div>
 <main>
-  <nav class="modulos"><a href="./" onclick="try { localStorage.setItem('migrar_modulo', 'frota'); } catch (e) {}">🚜 Máquina</a><a class="ativo" href="rh.html">👷 Equipe</a></nav>
+  <nav class="modulos"><a href="./?m=frota" onclick="try { localStorage.setItem('migrar_modulo', 'frota'); } catch (e) {}">🚜 Máquina</a><a href="abast.html" onclick="try { localStorage.setItem('migrar_modulo', 'abast'); } catch (e) {}">⛽ Abastecer</a><a class="ativo" href="rh.html">👷 Equipe</a></nav>
   <!-- LOGIN -->
   <section id="telaLogin" class="oculto">
     <div class="titulo">Apontamento de equipe · Entrar</div>
@@ -180,7 +180,7 @@
 <script src="avisos.js"></script>
 <script>
 const SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbyKQmd-Ljy8RWci2Cp4vw-U2TDwyIha-HFq5Ax9_nouhrBW_L8EoV9VctYPqfemmaEK/exec';
-const VERSAO = 'RH v1.5';
+const VERSAO = 'RH v1.6';
 try { localStorage.setItem('migrar_modulo', 'rh'); } catch (e) {}
 const $ = id => document.getElementById(id);
 const LS = { get(k, d) { try { const v = localStorage.getItem(k); return v === null ? d : v; } catch (e) { return d; } },
