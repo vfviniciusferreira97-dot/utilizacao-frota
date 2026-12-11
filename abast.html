@@ -65,7 +65,7 @@
 <header><img src="logo-migrar.png" alt="Migrar Soluções"><small id="rede"></small></header>
 <div class="faixa"></div>
 <main>
-  <nav class="modulos" id="modulos"><a href="./?m=frota" data-mod="frota">🚜 Máquina</a><a class="ativo" href="abast.html" data-mod="abast">⛽ Abastecer</a><a href="rh.html" data-mod="rh" id="navRh" style="display:none">👷 Equipe</a></nav>
+  <nav class="modulos" id="modulos"><a href="./?m=frota" data-mod="frota">🚜 Máquina</a><a class="ativo" href="abast.html" data-mod="abast">⛽ Abastecer</a><a href="comboio.html" data-mod="comboio" id="navCb" style="display:none">🛢️ Comboio</a><a href="rh.html" data-mod="rh" id="navRh" style="display:none">👷 Equipe</a></nav>
   <div class="titulo">Abastecimento no posto</div>
   <div id="fila"></div>
   <div class="pedido sem" id="pedCard"><div class="rotp">Nº do pedido</div><b id="pedNum">—</b><small id="pedTxt">Escolha o seu nome (com sinal) para receber o número.</small></div>
@@ -115,7 +115,7 @@
 <script>
 const SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbyKQmd-Ljy8RWci2Cp4vw-U2TDwyIha-HFq5Ax9_nouhrBW_L8EoV9VctYPqfemmaEK/exec';
 const CODIGO = () => 'MIGRAR-2026';
-const VERSAO = 'Abastecimento v1.2';
+const VERSAO = 'Abastecimento v1.3';
 const $ = id => document.getElementById(id);
 const LS = { get(k, d) { try { const v = localStorage.getItem(k); return v === null ? d : v; } catch (e) { return d; } },
              set(k, v) { try { localStorage.setItem(k, v); } catch (e) {} } };
@@ -240,7 +240,7 @@ function atualizar() {
   $('enviar').disabled = falta.length > 0;
   $('falta').textContent = falta.length ? 'Falta: ' + falta.join(', ') + '.' : '';
 }
-$('oper').onchange = () => { LS.set('uso_oper', $('oper').value); atualizar(); reservar(); };
+$('oper').onchange = () => { LS.set('uso_oper', $('oper').value); navComboio(); atualizar(); reservar(); };
 $('busca').oninput = montarVeiculos;
 $('posto').onchange = () => { LS.set('abast_posto', $('posto').value); $('postoOutro').style.display = $('posto').value === '__outro' ? '' : 'none'; atualizar(); };
 ['postoOutro', 'litros', 'valor', 'leit', 'nota', 'dh'].forEach(id => { $(id).oninput = atualizar; });
@@ -328,13 +328,14 @@ function painelFila(resto) {
 function mostrar(ic, tit, txt) { $('avIcone').textContent = ic; $('avTit').textContent = tit; $('avTxt').textContent = txt; $('aviso').style.display = 'flex'; }
 $('avOk').onclick = () => { $('aviso').style.display = 'none'; };
 
+function navComboio() { try { const k = s => String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\s+/g, ' ').trim(); const ops = JSON.parse(localStorage.getItem('comboio_ops') || '[]'), n = k(localStorage.getItem('uso_oper')); const el = document.getElementById('navCb'); if (el) el.style.display = n && ops.some(o => k(o) === n) ? '' : 'none'; } catch (e) {} }
 /* ---------- listas: baixa com sinal, guarda no aparelho ---------- */
 async function carregarLista() {
   if (!navigator.onLine) return;
   try {
     const x = await fetch(SCRIPT_URL + '?app=abast&lista=1&k=' + encodeURIComponent(CODIGO()));
     const j = await x.json();
-    if (j.ok) { lista = j; LS.set('abast_lista', JSON.stringify(j)); montarOperadores(); montarPostos(); montarVeiculos(); atualizar(); }
+    if (j.ok) { lista = j; LS.set('abast_lista', JSON.stringify(j)); if (j.comboio) { LS.set('comboio_ops', JSON.stringify(j.comboio)); navComboio(); } montarOperadores(); montarPostos(); montarVeiculos(); atualizar(); }
   } catch (e) { /* sem sinal: usa a lista guardada */ }
 }
 function rede() { $('rede').textContent = navigator.onLine ? 'com sinal' : 'SEM SINAL (guarda e envia depois)'; }
@@ -348,6 +349,7 @@ montarOperadores(); montarPostos(); montarVeiculos(); montarComb(); montarPag();
 $('versao').textContent = 'Migrar Soluções · ' + VERSAO;
 try {
   localStorage.setItem('migrar_modulo', 'abast');
+  navComboio();
   if (localStorage.getItem('rh_token')) $('navRh').style.display = '';
   document.querySelectorAll('#modulos a').forEach(a => a.addEventListener('click', () => { try { localStorage.setItem('migrar_modulo', a.dataset.mod); } catch (e) {} }));
 } catch (e) {}
