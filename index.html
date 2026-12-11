@@ -218,10 +218,15 @@ function reduzir(file) {
   });
 }
 
+/* ---------- identificador do aparelho (mapeamento de acesso: celular x nome de quem lança) ---------- */
+if (!LS.get('abast_ap', '')) LS.set('abast_ap', 'D' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8));
+const APARELHO = LS.get('abast_ap', '');
+const TIPO_AP = /iphone|ipad/i.test(navigator.userAgent) ? 'iPhone' : /android/i.test(navigator.userAgent) ? 'Android' : 'Computador';
+
 /* ---------- enviar: sempre grava no aparelho primeiro; depois tenta subir ---------- */
 $('enviar').onclick = async () => {
   const reg = { id: 'U' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7), codigo: CODIGO(), veiculo: sel.veic,
-                momento: sel.mom, leitura: sel.mom === 'SEM_USO' ? 0 : leituraNum(), implemento: (usaImpl() && sel.mom !== 'SEM_USO') ? sel.impl : '', por: $('oper').value, tirada: (sel.mom === 'SEM_USO' || !sel.foto) ? Date.now() : sel.tirada, foto: sel.mom === 'SEM_USO' ? '' : (sel.foto || ''), estado: 'pendente' };
+                momento: sel.mom, leitura: sel.mom === 'SEM_USO' ? 0 : leituraNum(), implemento: (usaImpl() && sel.mom !== 'SEM_USO') ? sel.impl : '', por: $('oper').value, tirada: (sel.mom === 'SEM_USO' || !sel.foto) ? Date.now() : sel.tirada, foto: sel.mom === 'SEM_USO' ? '' : (sel.foto || ''), aparelho: APARELHO, tipoAparelho: TIPO_AP, estado: 'pendente' };
   try { await filaPut(reg); } catch (e) { mostrar('⚠️', 'Não consegui guardar no celular', 'Libere espaço no aparelho e tente de novo.'); return; }
   LS.set('uso_ultimo', sel.veic);
   const qual = (sel.mom === 'INICIO' ? 'INÍCIO' : sel.mom === 'SEM_USO' ? 'NÃO USADO HOJE' : 'FIM') + ' · ' + sel.veic;
@@ -229,7 +234,8 @@ $('enviar').onclick = async () => {
   $('prev').style.display = 'none'; $('prev').src = ''; $('arq').value = ''; $('leit').value = ''; $('fotoTxt').textContent = '📷 Tirar a foto'; $('busca').value = '';
   montarVeiculos(); montarImpl(); atualizar();
   const r = await enviarFila();
-  if (r.pendentes === 0 && r.erros === 0) mostrar('✅', 'Enviado!', qual);
+  if (r.alerta) { /* o aviso de conferência de acesso já está na tela */ }
+  else if (r.pendentes === 0 && r.erros === 0) mostrar('✅', 'Enviado!', qual);
   else if (r.erros > 0) mostrar('⚠️', 'Guardado, mas há um problema', 'Veja o aviso laranja no topo da tela.');
   else mostrar('📥', 'Guardado no celular', qual + '\nSem sinal agora. Vai enviar sozinho quando o celular pegar sinal. Pode continuar trabalhando.');
 };
@@ -237,7 +243,7 @@ $('enviar').onclick = async () => {
 let enviando = false;
 async function enviarFila() {
   if (enviando) return { pendentes: -1, erros: 0 };
-  enviando = true;
+  enviando = true; const alertas = [];
   try {
     const todos = await filaTodos();
     for (const r of todos) {
@@ -248,7 +254,7 @@ async function enviarFila() {
         const x = await fetch(API(), { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(Object.assign({}, r, { codigo: CODIGO() })) });
         resp = await x.json();
       } catch (e) { break; }                                   // sem sinal: tenta de novo depois
-      if (resp && resp.ok) await filaDel(r.id);
+      if (resp && resp.ok) { await filaDel(r.id); if (resp.alerta) alertas.push(resp.alerta); }
       else if (resp && resp.fatal) { r.estado = 'erro'; r.msg = resp.msg; await filaPut(r); }
       else break;
     }
@@ -256,7 +262,8 @@ async function enviarFila() {
   const resto = await filaTodos();
   const erros = resto.filter(r => r.estado === 'erro').length;
   painelFila(resto);
-  return { pendentes: resto.length - erros, erros };
+  if (alertas.length) mostrar('⚠️', 'Enviado para conferência', alertas[alertas.length - 1]);
+  return { pendentes: resto.length - erros, erros, alerta: alertas.length > 0 };
 }
 function painelFila(resto) {
   const f = $('fila'); f.textContent = '';
@@ -305,7 +312,7 @@ $('notBtn').onclick = () => notRegistrar(true);
 function mostrar(ic, tit, txt) { $('avIcone').textContent = ic; $('avTit').textContent = tit; $('avTxt').textContent = txt; $('avTxt').style.whiteSpace = 'pre-line'; $('aviso').style.display = 'flex'; }
 $('avOk').onclick = () => { $('aviso').style.display = 'none'; };
 
-function navComboio() { try { const k = s => String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\s+/g, ' ').trim(); const ops = JSON.parse(localStorage.getItem('comboio_ops') || '[]'), n = k(localStorage.getItem('uso_oper')); const el = document.getElementById('navCb'); if (el) el.style.display = '';   // aba sempre visível: o acesso é controlado pelo PIN dentro dela } catch (e) {} }
+function navComboio() { try { const k = s => String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\s+/g, ' ').trim(); const ops = JSON.parse(localStorage.getItem('comboio_ops') || '[]'), n = k(localStorage.getItem('uso_oper')); const el = document.getElementById('navCb'); if (el) el.style.display = ''; /* aba sempre visível: o acesso é controlado pelo PIN dentro dela */ } catch (e) {} }
 /* ---------- lista de veículos: baixa quando há sinal, guarda no aparelho ---------- */
 async function carregarLista() {
   if (!navigator.onLine || !API()) return;
@@ -327,7 +334,7 @@ montarOperadores(); montarVeiculos(); montarImpl(); atualizar(); rede(); carrega
 notMostrar();
 /* renova o registro do aviso 1x por dia (o token do celular pode mudar) */
 if (window.MigrarAvisos && MigrarAvisos.estado() === 'granted' && LS.get('not_dia', '') !== new Date().toDateString()) setTimeout(() => notRegistrar(false), 4000);
-$('versao').textContent = 'Migrar Soluções · v7.3';
+$('versao').textContent = 'Migrar Soluções · v7.4';
 try {
   localStorage.setItem('migrar_modulo', 'frota');
   navComboio();
