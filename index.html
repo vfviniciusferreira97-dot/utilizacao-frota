@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
 <meta name="theme-color" content="#ffffff">
 <link rel="manifest" href="manifest.json">
-<script>/* encarregado com sessão de RH: o ícone abre onde parou */ try { if (localStorage.getItem('rh_token') && localStorage.getItem('migrar_modulo') === 'rh') location.replace('rh.html'); } catch (e) {}</script>
+<script>/* encarregado com sessão de RH: o ícone abre onde parou */ try { const m = localStorage.getItem('migrar_modulo'); if (localStorage.getItem('rh_token') && m === 'rh') location.replace('rh.html'); else if (m === 'abast' && location.search.indexOf('m=frota') < 0) location.replace('abast.html'); } catch (e) {}</script>
 <link rel="apple-touch-icon" href="icon-180.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Migrar Soluções">
@@ -54,8 +54,8 @@
   #aviso p { font-size:19px; max-width:420px; }
   #aviso button { margin-top:24px; padding:18px 40px; font-size:22px; font-weight:800; border-radius:14px; border:0; background:#fff; color:var(--verde); }
   .peq { font-size:14px; opacity:.7; text-align:center; margin-top:8px; }
-  .modulos { display:grid; grid-template-columns:1fr 1fr; gap:8px; margin:0 0 14px; }
-  .modulos a { text-align:center; padding:12px 6px; font-size:17px; font-weight:800; border-radius:12px; border:2px solid #d5dbd7; background:#f1f3f2; color:#111; text-decoration:none; }
+  .modulos { display:grid; grid-auto-flow:column; grid-auto-columns:1fr; gap:8px; margin:0 0 14px; }
+  .modulos a { text-align:center; padding:12px 4px; font-size:16px; font-weight:800; border-radius:12px; border:2px solid #d5dbd7; background:#f1f3f2; color:#111; text-decoration:none; }
   .modulos a.ativo { background:#111; color:#fff; border-color:#111; }
   .notcard { background:#fff8e1; border:2px solid #ffcc80; border-radius:16px; padding:12px 14px; margin-bottom:14px; font-size:16px; line-height:1.35; }
   .notcard b { display:block; font-size:17px; margin-bottom:4px; }
@@ -66,7 +66,7 @@
 <header><img src="logo-migrar.png" alt="Migrar Soluções"><small id="rede"></small></header>
 <div class="faixa"></div>
 <main>
-  <nav class="modulos" id="modulos" style="display:none"><a class="ativo" href="./">🚜 Máquina</a><a href="rh.html">👷 Equipe</a></nav>
+  <nav class="modulos" id="modulos"><a class="ativo" href="./?m=frota" data-mod="frota">🚜 Máquina</a><a href="abast.html" data-mod="abast">⛽ Abastecer</a><a href="rh.html" data-mod="rh" id="navRh" style="display:none">👷 Equipe</a></nav>
   <div class="titulo">Registro de utilização da frota</div>
   <div id="fila"></div>
 
@@ -326,8 +326,12 @@ montarOperadores(); montarVeiculos(); montarImpl(); atualizar(); rede(); carrega
 notMostrar();
 /* renova o registro do aviso 1x por dia (o token do celular pode mudar) */
 if (window.MigrarAvisos && MigrarAvisos.estado() === 'granted' && LS.get('not_dia', '') !== new Date().toDateString()) setTimeout(() => notRegistrar(false), 4000);
-$('versao').textContent = 'Migrar Soluções · v7.1';
-try { localStorage.setItem('migrar_modulo', 'frota'); if (localStorage.getItem('rh_token')) { $('modulos').style.display = 'grid'; $('linkRh').style.display = 'none'; } } catch (e) {}
+$('versao').textContent = 'Migrar Soluções · v7.2';
+try {
+  localStorage.setItem('migrar_modulo', 'frota');
+  if (localStorage.getItem('rh_token')) { $('navRh').style.display = ''; $('linkRh').style.display = 'none'; }
+  document.querySelectorAll('#modulos a').forEach(a => a.addEventListener('click', () => { try { localStorage.setItem('migrar_modulo', a.dataset.mod); } catch (e) {} }));
+} catch (e) {}
 if ('serviceWorker' in navigator && location.protocol.indexOf('http') === 0 && location.hostname.indexOf('googleusercontent') < 0) {
   navigator.serviceWorker.register('sw.js').catch(() => {});
 }
