@@ -53,6 +53,12 @@
   #aviso p { font-size:19px; max-width:420px; white-space:pre-line; }
   #aviso button { margin-top:24px; padding:18px 40px; font-size:22px; font-weight:800; border-radius:14px; border:0; background:#fff; color:#111; }
   .peq { font-size:14px; opacity:.7; text-align:center; margin-top:8px; }
+  .pedido { background:#111; color:#fff; border-radius:16px; padding:14px 16px; margin-bottom:14px; text-align:center; }
+  .pedido .rotp { font-size:14px; font-weight:700; letter-spacing:.06em; text-transform:uppercase; opacity:.8; }
+  .pedido b { display:block; font-size:40px; letter-spacing:.04em; margin:4px 0; }
+  .pedido small { display:block; font-size:15px; opacity:.85; }
+  .pedido.sem { background:#fff3e0; color:#7a3a00; border:2px solid #f0b46c; }
+  .pedido.sem b { font-size:22px; }
 </style>
 </head>
 <body>
@@ -62,6 +68,7 @@
   <nav class="modulos" id="modulos"><a href="./?m=frota" data-mod="frota">🚜 Máquina</a><a class="ativo" href="abast.html" data-mod="abast">⛽ Abastecer</a><a href="rh.html" data-mod="rh" id="navRh" style="display:none">👷 Equipe</a></nav>
   <div class="titulo">Abastecimento no posto</div>
   <div id="fila"></div>
+  <div class="pedido sem" id="pedCard"><div class="rotp">Nº do pedido</div><b id="pedNum">—</b><small id="pedTxt">Escolha o seu nome (com sinal) para receber o número.</small></div>
 
   <div class="passo" id="p1"><h2><span class="num">1</span> Quem é você?</h2>
     <select id="oper"><option value="">Escolha o seu nome</option></select></div>
@@ -108,7 +115,7 @@
 <script>
 const SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbyKQmd-Ljy8RWci2Cp4vw-U2TDwyIha-HFq5Ax9_nouhrBW_L8EoV9VctYPqfemmaEK/exec';
 const CODIGO = () => 'MIGRAR-2026';
-const VERSAO = 'Abastecimento v1';
+const VERSAO = 'Abastecimento v1.1';
 const $ = id => document.getElementById(id);
 const LS = { get(k, d) { try { const v = localStorage.getItem(k); return v === null ? d : v; } catch (e) { return d; } },
              set(k, v) { try { localStorage.setItem(k, v); } catch (e) {} } };
@@ -117,6 +124,28 @@ const FAIXA = { 'Diesel': [3, 12], 'Etanol': [2, 9], 'Gasolina': [3, 12], 'Arla 
 
 let lista = JSON.parse(LS.get('abast_lista', 'null')) || JSON.parse(LS.get('uso_lista', 'null')) || { veiculos: [], operadores: [], postos: [] };
 let sel = { veic: '', comb: '', pag: 'Posto', foto: null };
+if (!LS.get('abast_ap', '')) LS.set('abast_ap', 'D' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8));
+const APARELHO = LS.get('abast_ap', '');
+
+/* ---------- nº do pedido: 1 número reservado por aparelho, aparece mesmo sem sinal ---------- */
+function mostrarPedido() {
+  const n = LS.get('abast_pedido', ''), c = $('pedCard');
+  c.className = 'pedido' + (n ? '' : ' sem');
+  $('pedNum').textContent = n || 'sem número';
+  $('pedTxt').textContent = n ? 'Fale este número ao frentista ANTES de abastecer, para ele anotar na nota.'
+    : (navigator.onLine ? 'Escolha o seu nome para receber o número.' : 'Sem sinal: o número vem quando o celular pegar sinal. Anote na nota que foi sem número.');
+}
+let reservando = false;
+async function reservar() {
+  if (reservando || LS.get('abast_pedido', '') || !navigator.onLine || !$('oper').value) { mostrarPedido(); return; }
+  reservando = true;
+  try {
+    const x = await fetch(SCRIPT_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify({ app: 'abast', acao: 'reservar', codigo: CODIGO(), por: $('oper').value, aparelho: APARELHO }) });
+    const j = await x.json();
+    if (j.ok && j.numero) LS.set('abast_pedido', j.numero);
+  } catch (e) {} finally { reservando = false; mostrarPedido(); }
+}
 
 /* ---------- fila no aparelho (IndexedDB, guarda a foto) ---------- */
 let dbp;
@@ -209,7 +238,7 @@ function atualizar() {
   $('enviar').disabled = falta.length > 0;
   $('falta').textContent = falta.length ? 'Falta: ' + falta.join(', ') + '.' : '';
 }
-$('oper').onchange = () => { LS.set('uso_oper', $('oper').value); atualizar(); };
+$('oper').onchange = () => { LS.set('uso_oper', $('oper').value); atualizar(); reservar(); };
 $('busca').oninput = montarVeiculos;
 $('posto').onchange = () => { LS.set('abast_posto', $('posto').value); $('postoOutro').style.display = $('posto').value === '__outro' ? '' : 'none'; atualizar(); };
 ['postoOutro', 'litros', 'valor', 'leit', 'nota', 'dh'].forEach(id => { $(id).oninput = atualizar; });
@@ -242,10 +271,11 @@ function reduzir(file) {
 $('enviar').onclick = async () => {
   const reg = { id: 'A' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7), app: 'abast', por: $('oper').value, veiculo: sel.veic,
                 posto: postoAtual(), combustivel: sel.comb, pagamento: sel.pag, dataHora: $('dh').value, litros: numBR($('litros').value),
-                valor: numBR($('valor').value), leitura: leitNum(), nota: $('nota').value.trim(), foto: sel.foto, estado: 'pendente' };
+                valor: numBR($('valor').value), leitura: leitNum(), nota: $('nota').value.trim(), foto: sel.foto, estado: 'pendente',
+                pedido: LS.get('abast_pedido', ''), aparelho: APARELHO };
   try { await filaPut(reg); } catch (e) { mostrar('⚠️', 'Não consegui guardar no celular', 'Libere espaço no aparelho e tente de novo.'); return; }
-  LS.set('abast_ultimo', sel.veic);
-  const qual = reg.veiculo + ' · ' + String(reg.litros).replace('.', ',') + ' L de ' + reg.combustivel + ' · ' + brl(reg.valor);
+  LS.set('abast_ultimo', sel.veic); LS.set('abast_pedido', ''); mostrarPedido();
+  const qual = (reg.pedido ? 'Pedido ' + reg.pedido + '\n' : '') + reg.veiculo + ' · ' + String(reg.litros).replace('.', ',') + ' L de ' + reg.combustivel + ' · ' + brl(reg.valor);
   sel = { veic: '', comb: '', pag: 'Posto', foto: null };
   ['litros', 'valor', 'leit', 'nota', 'busca'].forEach(id => { $(id).value = ''; });
   $('dh').value = agoraLocal(); $('prev').style.display = 'none'; $('prev').src = ''; $('arq').value = ''; $('fotoTxt').textContent = '📷 Tirar a foto da nota';
@@ -269,14 +299,15 @@ async function enviarFila() {
         const x = await fetch(SCRIPT_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(Object.assign({}, r, { codigo: CODIGO() })) });
         resp = await x.json();
       } catch (e) { break; }
-      if (resp && resp.ok) await filaDel(r.id);
+      if (resp && resp.ok) { await filaDel(r.id); if (resp.proximo && !LS.get('abast_pedido', '')) LS.set('abast_pedido', resp.proximo); }
       else if (resp && resp.fatal) { r.estado = 'erro'; r.msg = resp.msg; await filaPut(r); }
       else break;
     }
   } finally { enviando = false; }
   const resto = await filaTodos();
   const erros = resto.filter(r => r.estado === 'erro').length;
-  painelFila(resto);
+  painelFila(resto); mostrarPedido();
+  if (!resto.some(r => r.estado !== 'erro')) reservar();
   return { pendentes: resto.length - erros, erros };
 }
 function painelFila(resto) {
@@ -286,7 +317,7 @@ function painelFila(resto) {
   const pend = resto.filter(r => r.estado !== 'erro'), err = resto.filter(r => r.estado === 'erro');
   if (pend.length) { const d = document.createElement('div'); d.textContent = '📥 ' + pend.length + ' abastecimento(s) guardado(s) no celular, esperando sinal.'; f.appendChild(d); }
   err.forEach(r => {
-    const d = document.createElement('div'); d.className = 'erro'; d.textContent = '⚠️ ' + r.veiculo + ' · nota ' + r.nota + ': ' + r.msg; f.appendChild(d);
+    const d = document.createElement('div'); d.className = 'erro'; d.textContent = '⚠️ ' + (r.pedido ? r.pedido + ' · ' : '') + r.veiculo + ' · nota ' + r.nota + ': ' + r.msg; f.appendChild(d);
     const b = document.createElement('button'); b.textContent = 'Apagar e lançar de novo'; b.onclick = async () => { await filaDel(r.id); painelFila(await filaTodos()); }; f.appendChild(b);
   });
   if (pend.length) { const b = document.createElement('button'); b.textContent = 'Tentar enviar agora'; b.onclick = enviarFila; f.appendChild(b); }
@@ -306,12 +337,12 @@ async function carregarLista() {
 }
 function rede() { $('rede').textContent = navigator.onLine ? 'com sinal' : 'SEM SINAL (guarda e envia depois)'; }
 addEventListener('online', () => { rede(); carregarLista(); enviarFila(); });
-addEventListener('offline', rede);
+addEventListener('offline', () => { rede(); mostrarPedido(); });
 setInterval(() => { if (navigator.onLine) enviarFila(); }, 60000);
 document.addEventListener('visibilitychange', () => { if (!document.hidden && navigator.onLine) enviarFila(); });
 
 $('dh').value = agoraLocal();
-montarOperadores(); montarPostos(); montarVeiculos(); montarComb(); montarPag(); atualizar(); rede(); carregarLista(); enviarFila();
+montarOperadores(); montarPostos(); montarVeiculos(); montarComb(); montarPag(); atualizar(); rede(); mostrarPedido(); carregarLista(); enviarFila();
 $('versao').textContent = 'Migrar Soluções · ' + VERSAO;
 try {
   localStorage.setItem('migrar_modulo', 'abast');
