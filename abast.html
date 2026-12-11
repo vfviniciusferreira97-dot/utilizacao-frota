@@ -115,7 +115,7 @@
 <script>
 const SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbyKQmd-Ljy8RWci2Cp4vw-U2TDwyIha-HFq5Ax9_nouhrBW_L8EoV9VctYPqfemmaEK/exec';
 const CODIGO = () => 'MIGRAR-2026';
-const VERSAO = 'Abastecimento v1.3';
+const VERSAO = 'Abastecimento v1.4';
 const $ = id => document.getElementById(id);
 const LS = { get(k, d) { try { const v = localStorage.getItem(k); return v === null ? d : v; } catch (e) { return d; } },
              set(k, v) { try { localStorage.setItem(k, v); } catch (e) {} } };
@@ -126,6 +126,7 @@ let lista = JSON.parse(LS.get('abast_lista', 'null')) || JSON.parse(LS.get('uso_
 let sel = { veic: '', comb: '', pag: 'Posto', foto: null };
 if (!LS.get('abast_ap', '')) LS.set('abast_ap', 'D' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8));
 const APARELHO = LS.get('abast_ap', '');
+const TIPO_AP = /iphone|ipad/i.test(navigator.userAgent) ? 'iPhone' : /android/i.test(navigator.userAgent) ? 'Android' : 'Computador';
 
 /* ---------- nº do pedido: 1 número reservado por aparelho, aparece mesmo sem sinal ---------- */
 function mostrarPedido() {
@@ -274,7 +275,7 @@ $('enviar').onclick = async () => {
   const reg = { id: 'A' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7), app: 'abast', por: $('oper').value, veiculo: sel.veic,
                 posto: postoAtual(), combustivel: sel.comb, pagamento: sel.pag, dataHora: $('dh').value, litros: numBR($('litros').value),
                 valor: numBR($('valor').value), leitura: leitNum(), nota: LS.get('abast_pedido', '') ? '' : $('nota').value.trim(), foto: sel.foto, estado: 'pendente',
-                pedido: LS.get('abast_pedido', ''), aparelho: APARELHO };
+                pedido: LS.get('abast_pedido', ''), aparelho: APARELHO, tipoAparelho: TIPO_AP };
   try { await filaPut(reg); } catch (e) { mostrar('⚠️', 'Não consegui guardar no celular', 'Libere espaço no aparelho e tente de novo.'); return; }
   LS.set('abast_ultimo', sel.veic); LS.set('abast_pedido', ''); mostrarPedido();
   const qual = (reg.pedido ? 'Pedido ' + reg.pedido + '\n' : '') + reg.veiculo + ' · ' + String(reg.litros).replace('.', ',') + ' L de ' + reg.combustivel + ' · ' + brl(reg.valor);
@@ -283,7 +284,8 @@ $('enviar').onclick = async () => {
   $('dh').value = agoraLocal(); $('prev').style.display = 'none'; $('prev').src = ''; $('arq').value = ''; $('fotoTxt').textContent = '📷 Tirar a foto da nota';
   montarVeiculos(); montarComb(); montarPag(); atualizar();
   const r = await enviarFila();
-  if (r.pendentes === 0 && r.erros === 0) mostrar('✅', 'Abastecimento enviado!', qual);
+  if (r.alerta) { /* o aviso de conferência de acesso já está na tela */ }
+  else if (r.pendentes === 0 && r.erros === 0) mostrar('✅', 'Abastecimento enviado!', qual);
   else if (r.erros > 0) mostrar('⚠️', 'Guardado, mas há um problema', 'Veja o aviso laranja no topo da tela.');
   else mostrar('📥', 'Guardado no celular', qual + '\nSem sinal agora. Vai enviar sozinho quando pegar sinal.');
 };
@@ -291,7 +293,7 @@ $('enviar').onclick = async () => {
 let enviando = false;
 async function enviarFila() {
   if (enviando) return { pendentes: -1, erros: 0 };
-  enviando = true;
+  enviando = true; const alertas = [];
   try {
     for (const r of await filaTodos()) {
       if (r.estado === 'erro') continue;
@@ -301,7 +303,7 @@ async function enviarFila() {
         const x = await fetch(SCRIPT_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(Object.assign({}, r, { codigo: CODIGO() })) });
         resp = await x.json();
       } catch (e) { break; }
-      if (resp && resp.ok) { await filaDel(r.id); if (resp.proximo && !LS.get('abast_pedido', '')) LS.set('abast_pedido', resp.proximo); }
+      if (resp && resp.ok) { await filaDel(r.id); if (resp.proximo && !LS.get('abast_pedido', '')) LS.set('abast_pedido', resp.proximo); if (resp.alerta) alertas.push(resp.alerta); }
       else if (resp && resp.fatal) { r.estado = 'erro'; r.msg = resp.msg; await filaPut(r); }
       else break;
     }
@@ -310,7 +312,8 @@ async function enviarFila() {
   const erros = resto.filter(r => r.estado === 'erro').length;
   painelFila(resto); mostrarPedido();
   if (!resto.some(r => r.estado !== 'erro')) reservar();
-  return { pendentes: resto.length - erros, erros };
+  if (alertas.length) mostrar('⚠️', 'Enviado para conferência', alertas[alertas.length - 1]);
+  return { pendentes: resto.length - erros, erros, alerta: alertas.length > 0 };
 }
 function painelFila(resto) {
   const f = $('fila'); f.textContent = '';
@@ -325,10 +328,10 @@ function painelFila(resto) {
   if (pend.length) { const b = document.createElement('button'); b.textContent = 'Tentar enviar agora'; b.onclick = enviarFila; f.appendChild(b); }
 }
 
-function mostrar(ic, tit, txt) { $('avIcone').textContent = ic; $('avTit').textContent = tit; $('avTxt').textContent = txt; $('aviso').style.display = 'flex'; }
+function mostrar(ic, tit, txt) { $('avIcone').textContent = ic; $('avTit').textContent = tit; $('avTxt').textContent = txt; $('avTxt').style.whiteSpace = 'pre-line'; $('aviso').style.display = 'flex'; }
 $('avOk').onclick = () => { $('aviso').style.display = 'none'; };
 
-function navComboio() { try { const k = s => String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\s+/g, ' ').trim(); const ops = JSON.parse(localStorage.getItem('comboio_ops') || '[]'), n = k(localStorage.getItem('uso_oper')); const el = document.getElementById('navCb'); if (el) el.style.display = '';   // aba sempre visível: o acesso é controlado pelo PIN dentro dela } catch (e) {} }
+function navComboio() { try { const k = s => String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\s+/g, ' ').trim(); const ops = JSON.parse(localStorage.getItem('comboio_ops') || '[]'), n = k(localStorage.getItem('uso_oper')); const el = document.getElementById('navCb'); if (el) el.style.display = ''; /* aba sempre visível: o acesso é controlado pelo PIN dentro dela */ } catch (e) {} }
 /* ---------- listas: baixa com sinal, guarda no aparelho ---------- */
 async function carregarLista() {
   if (!navigator.onLine) return;
