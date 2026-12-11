@@ -95,7 +95,7 @@
 <header><img src="logo-migrar.png" alt="Migrar Soluções"><small id="rede"></small></header>
 <div class="faixa"></div>
 <main>
-  <nav class="modulos"><a href="./?m=frota" onclick="try { localStorage.setItem('migrar_modulo', 'frota'); } catch (e) {}">🚜 Máquina</a><a href="abast.html" onclick="try { localStorage.setItem('migrar_modulo', 'abast'); } catch (e) {}">⛽ Abastecer</a><a href="comboio.html" id="navCb" style="display:none" onclick="try { localStorage.setItem('migrar_modulo', 'comboio'); } catch (e) {}">🛢️ Comboio</a><a class="ativo" href="rh.html">👷 Equipe</a></nav>
+  <nav class="modulos"><a href="./?m=frota" onclick="try { localStorage.setItem('migrar_modulo', 'frota'); } catch (e) {}">🚜 Máquina</a><a href="abast.html" onclick="try { localStorage.setItem('migrar_modulo', 'abast'); } catch (e) {}">⛽ Abastecer</a><a href="comboio.html" id="navCb" onclick="try { localStorage.setItem('migrar_modulo', 'comboio'); } catch (e) {}">🛢️ Comboio</a><a class="ativo" href="rh.html">👷 Equipe</a></nav>
   <!-- LOGIN -->
   <section id="telaLogin" class="oculto">
     <div class="titulo">Apontamento de equipe · Entrar</div>
@@ -585,7 +585,7 @@ setInterval(() => { if (navigator.onLine) enviarFila(); }, 60000);
 document.addEventListener('visibilitychange', () => { if (!document.hidden && navigator.onLine) enviarFila(); });
 
 $('versao').textContent = 'Migrar Soluções · ' + VERSAO;
-function navComboio() { try { const k = s => String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\s+/g, ' ').trim(); const ops = JSON.parse(localStorage.getItem('comboio_ops') || '[]'), n = k(localStorage.getItem('uso_oper')); const el = document.getElementById('navCb'); if (el) el.style.display = n && ops.some(o => k(o) === n) ? '' : 'none'; } catch (e) {} }
+function navComboio() { try { const k = s => String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\s+/g, ' ').trim(); const ops = JSON.parse(localStorage.getItem('comboio_ops') || '[]'), n = k(localStorage.getItem('uso_oper')); const el = document.getElementById('navCb'); if (el) el.style.display = '';   // aba sempre visível: o acesso é controlado pelo PIN dentro dela } catch (e) {} }
 navComboio();
 rede(); telas(); carregarLista(); enviarFila().catch(() => {});
 if (window.MigrarAvisos && MigrarAvisos.estado() === 'granted' && LS.get('rh_token', '') && LS.get('not_dia', '') !== new Date().toDateString()) setTimeout(() => notRegistrar(false), 4000);
