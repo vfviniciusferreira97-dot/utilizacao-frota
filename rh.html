@@ -180,7 +180,7 @@
 <script src="avisos.js"></script>
 <script>
 const SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbyKQmd-Ljy8RWci2Cp4vw-U2TDwyIha-HFq5Ax9_nouhrBW_L8EoV9VctYPqfemmaEK/exec';
-const VERSAO = 'RH v1.4';
+const VERSAO = 'RH v1.5';
 try { localStorage.setItem('migrar_modulo', 'rh'); } catch (e) {}
 const $ = id => document.getElementById(id);
 const LS = { get(k, d) { try { const v = localStorage.getItem(k); return v === null ? d : v; } catch (e) { return d; } },
@@ -278,7 +278,8 @@ function montarHe() {
     l.appendChild(cb); l.appendChild(document.createTextNode(c.nome)); q.appendChild(l); });
   validar();
 }
-$('bAddHe').onclick = () => { $('heForm').classList.toggle('oculto'); if (tipoDia(est.data) !== 'Útil' && $('heIni').value === '16:48') $('heIni').value = '07:00'; };
+function fimJornada(s) { return String(s || '') >= '2026-12-16' ? '16:24' : '16:48'; }   // jornada de 42h (campo até 16:24) a partir de 16/12/2026
+$('bAddHe').onclick = () => { $('heForm').classList.toggle('oculto'); const v = $('heIni').value; if (!v || v === '16:48' || v === '16:24' || v === '07:00') $('heIni').value = tipoDia(est.data) !== 'Útil' ? '07:00' : fimJornada(est.data); };
 $('bHeOk').onclick = () => {
   const quem = Array.from($('heQuem').querySelectorAll('input:checked')).map(x => x.value);
   const ini = $('heIni').value, fim = $('heFim').value, ativ = $('heAtiv').value.trim();
