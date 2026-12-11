@@ -66,7 +66,7 @@
 <header><img src="logo-migrar.png" alt="Migrar Soluções"><small id="rede"></small></header>
 <div class="faixa"></div>
 <main>
-  <nav class="modulos" id="modulos"><a class="ativo" href="./?m=frota" data-mod="frota">🚜 Máquina</a><a href="abast.html" data-mod="abast">⛽ Abastecer</a><a href="comboio.html" data-mod="comboio" id="navCb" style="display:none">🛢️ Comboio</a><a href="rh.html" data-mod="rh" id="navRh" style="display:none">👷 Equipe</a></nav>
+  <nav class="modulos" id="modulos"><a class="ativo" href="./?m=frota" data-mod="frota">🚜 Máquina</a><a href="abast.html" data-mod="abast">⛽ Abastecer</a><a href="comboio.html" data-mod="comboio" id="navCb">🛢️ Comboio</a><a href="rh.html" data-mod="rh" id="navRh" style="display:none">👷 Equipe</a></nav>
   <div class="titulo">Registro de utilização da frota</div>
   <div id="fila"></div>
 
@@ -305,7 +305,7 @@ $('notBtn').onclick = () => notRegistrar(true);
 function mostrar(ic, tit, txt) { $('avIcone').textContent = ic; $('avTit').textContent = tit; $('avTxt').textContent = txt; $('avTxt').style.whiteSpace = 'pre-line'; $('aviso').style.display = 'flex'; }
 $('avOk').onclick = () => { $('aviso').style.display = 'none'; };
 
-function navComboio() { try { const k = s => String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\s+/g, ' ').trim(); const ops = JSON.parse(localStorage.getItem('comboio_ops') || '[]'), n = k(localStorage.getItem('uso_oper')); const el = document.getElementById('navCb'); if (el) el.style.display = n && ops.some(o => k(o) === n) ? '' : 'none'; } catch (e) {} }
+function navComboio() { try { const k = s => String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\s+/g, ' ').trim(); const ops = JSON.parse(localStorage.getItem('comboio_ops') || '[]'), n = k(localStorage.getItem('uso_oper')); const el = document.getElementById('navCb'); if (el) el.style.display = '';   // aba sempre visível: o acesso é controlado pelo PIN dentro dela } catch (e) {} }
 /* ---------- lista de veículos: baixa quando há sinal, guarda no aparelho ---------- */
 async function carregarLista() {
   if (!navigator.onLine || !API()) return;
