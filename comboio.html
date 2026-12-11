@@ -1,0 +1,507 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<meta name="theme-color" content="#ffffff">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon-180.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Migrar Soluções">
+<title>Migrar Soluções · Comboio</title>
+<style>
+  :root { --verde:#111111; --verde2:#0b9a0b; --cinza:#f1f3f2; --texto:#111111; --borda:#d5dbd7; --ouro:#7F6000; }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  body { margin:0; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; background:#f6f8f6; color:var(--texto); font-size:19px; }
+  header { background:#fff; color:#111; padding:10px 16px; position:sticky; top:0; z-index:5; display:flex; justify-content:space-between; align-items:center; gap:10px; }
+  header img { height:38px; width:auto; display:block; }
+  header small { font-weight:600; font-size:13px; color:#444; background:#eef1ee; border-radius:999px; padding:5px 10px; }
+  .faixa { height:5px; background:linear-gradient(90deg,#02e601 0 34%,#02bdfb 34% 67%,#fc6700 67% 100%); position:sticky; top:58px; z-index:5; }
+  .titulo { font-size:15px; font-weight:700; letter-spacing:.04em; text-transform:uppercase; color:#555; margin:2px 2px 12px; }
+  main { padding:14px 14px 40px; max-width:560px; margin:0 auto; }
+  .modulos { display:grid; grid-auto-flow:column; grid-auto-columns:1fr; gap:8px; margin:0 0 14px; }
+  .modulos a { text-align:center; padding:12px 4px; font-size:16px; font-weight:800; border-radius:12px; border:2px solid #d5dbd7; background:#f1f3f2; color:#111; text-decoration:none; }
+  .modulos a.ativo { background:#111; color:#fff; border-color:#111; }
+  .tanque { display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-bottom:14px; }
+  .tanque div { background:#fff; border:2px solid var(--borda); border-radius:14px; padding:10px 12px; }
+  .tanque span { display:block; font-size:13px; font-weight:700; color:#666; text-transform:uppercase; }
+  .tanque b { display:block; font-size:26px; }
+  .tanque small { font-size:13px; color:#666; }
+  .tanque .neg b { color:#b00020; }
+  .modo { display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-bottom:14px; }
+  .modo button { padding:16px 8px; font-size:18px; font-weight:800; border-radius:14px; border:2px solid var(--borda); background:var(--cinza); color:#111; }
+  .modo button.sel { background:var(--ouro); color:#fff; border-color:var(--ouro); }
+  .passo { background:#fff; border:2px solid var(--borda); border-radius:16px; padding:14px; margin-bottom:14px; }
+  .passo h2 { margin:0 0 10px; font-size:19px; display:flex; align-items:center; gap:10px; }
+  .num { background:var(--verde); color:#fff; border-radius:50%; width:30px; height:30px; display:inline-flex; align-items:center; justify-content:center; font-size:17px; flex:none; }
+  .ok .num { background:var(--verde2); }
+  select, input[type=text], input[type=datetime-local] { width:100%; font-size:20px; padding:14px; border:2px solid var(--borda); border-radius:12px; background:#fff; color:#111; }
+  .veic { display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-top:10px; max-height:300px; overflow:auto; }
+  .veic button, .opc button { padding:14px 8px; font-size:18px; border:2px solid var(--borda); border-radius:12px; background:var(--cinza); font-weight:600; color:#111; }
+  .veic button small { display:block; font-weight:400; font-size:13px; opacity:.75; margin-top:2px; }
+  .veic button.sel, .opc button.sel { background:var(--verde); color:#fff; border-color:var(--verde); }
+  .opc { display:grid; grid-template-columns:1fr 1fr; gap:8px; }
+  .rot { font-size:15px; font-weight:700; color:#555; margin:12px 2px 6px; }
+  .rot:first-child { margin-top:0; }
+  .grande { font-size:28px !important; font-weight:800; text-align:center; }
+  .dois { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+  .info { margin-top:10px; font-size:17px; padding:10px 12px; border-radius:10px; background:#eef6ee; }
+  .info.ruim { background:#fdecea; color:#9b1c1c; font-weight:700; }
+  .info.alerta { background:#fff3e0; color:#7a3a00; font-weight:700; }
+  .foto { display:block; text-align:center; background:var(--cinza); border:3px dashed var(--borda); border-radius:14px; padding:22px 10px; font-size:22px; font-weight:700; }
+  .foto input { display:none; }
+  #prev { display:none; width:100%; border-radius:12px; margin-top:10px; max-height:300px; object-fit:contain; background:#000; }
+  .enviar { width:100%; padding:24px; font-size:26px; font-weight:800; color:#fff; background:var(--verde2); border:0; border-radius:16px; }
+  .enviar:disabled { background:#b8c4bc; }
+  .falta { font-size:15px; color:#666; text-align:center; margin-top:8px; }
+  #fila { display:none; background:#fff3e0; border:2px solid #f0b46c; border-radius:14px; padding:12px; margin-bottom:14px; font-size:17px; }
+  #fila button { margin-top:8px; padding:10px 14px; font-size:17px; border-radius:10px; border:2px solid #c0561b; background:#fff; font-weight:700; color:#111; }
+  #fila .erro { color:#a00; margin-top:6px; }
+  #aviso { display:none; position:fixed; inset:0; background:rgba(17,17,17,.94); color:#fff; z-index:20; padding:28px; text-align:center; flex-direction:column; justify-content:center; align-items:center; }
+  #aviso .grande2 { font-size:70px; }
+  #aviso h3 { font-size:28px; margin:10px 0; }
+  #aviso p { font-size:19px; max-width:420px; white-space:pre-line; }
+  #aviso button { margin-top:24px; padding:18px 40px; font-size:22px; font-weight:800; border-radius:14px; border:0; background:#fff; color:#111; }
+  .peq { font-size:14px; opacity:.7; text-align:center; margin-top:8px; }
+  .pedido { background:#111; color:#fff; border-radius:16px; padding:14px 16px; margin-bottom:14px; text-align:center; }
+  .pedido .rotp { font-size:14px; font-weight:700; letter-spacing:.06em; text-transform:uppercase; opacity:.8; }
+  .pedido b { display:block; font-size:40px; letter-spacing:.04em; margin:4px 0; }
+  .pedido small { display:block; font-size:15px; opacity:.85; }
+  .pedido.sem { background:#fff3e0; color:#7a3a00; border:2px solid #f0b46c; }
+  .pedido.sem b { font-size:22px; }
+  #bloq { display:none; background:#fff; border:2px solid var(--borda); border-radius:16px; padding:18px; text-align:center; font-size:18px; }
+  .ult { background:#fff; border:2px solid var(--borda); border-radius:16px; padding:12px 14px; font-size:15px; }
+  .ult div { padding:6px 0; border-bottom:1px solid #eee; }
+  .ult div:last-child { border-bottom:0; }
+  .ult .c { color:#9b1c1c; font-weight:700; }
+</style>
+</head>
+<body>
+<header><img src="logo-migrar.png" alt="Migrar Soluções"><small id="rede"></small></header>
+<div class="faixa"></div>
+<main>
+  <nav class="modulos" id="modulos"><a href="./?m=frota" data-mod="frota">🚜 Máquina</a><a href="abast.html" data-mod="abast">⛽ Abastecer</a><a class="ativo" href="comboio.html" data-mod="comboio">🛢️ Comboio</a><a href="rh.html" data-mod="rh" id="navRh" style="display:none">👷 Equipe</a></nav>
+  <div class="titulo" id="tit">Comboio</div>
+  <div id="fila"></div>
+
+  <div class="passo" id="p0"><h2><span class="num">✓</span> Quem é você?</h2>
+    <select id="oper"><option value="">Escolha o seu nome</option></select></div>
+  <div id="bloq">Esta tela é só do operador do comboio.<br>Para abastecer no posto, use <b>⛽ Abastecer</b>.</div>
+
+  <div id="area" style="display:none">
+    <div class="tanque" id="tanque"></div>
+    <div class="modo"><button type="button" id="mDist">🚜 DISTRIBUIR<br><small>para máquina</small></button><button type="button" id="mEnt">⛽ ENTRADA<br><small>compra no posto</small></button></div>
+
+    <!-- ===== DISTRIBUIÇÃO ===== -->
+    <section id="secDist">
+      <div class="passo" id="d1"><h2><span class="num">1</span> Qual máquina recebeu?</h2>
+        <input type="text" id="busca" placeholder="Digite para procurar (ex.: 07)" autocomplete="off">
+        <div class="veic" id="veic"></div></div>
+      <div class="passo" id="d2"><h2><span class="num">2</span> Operador da máquina</h2>
+        <select id="opMaq"><option value="">Escolha o operador</option></select>
+        <div class="peq">O custo vai para a equipe deste operador.</div></div>
+      <div class="passo" id="d3"><h2><span class="num">3</span> Combustível e litros</h2>
+        <div class="opc" id="dComb"></div>
+        <div id="boxTot">
+          <div class="dois">
+            <div><div class="rot">Bomba: início</div><input type="text" id="tIni" class="grande" inputmode="decimal" autocomplete="off"></div>
+            <div><div class="rot">Bomba: fim</div><input type="text" id="tFim" class="grande" inputmode="decimal" placeholder="0" autocomplete="off"></div>
+          </div>
+          <div class="info" id="tInfo" style="display:none"></div>
+        </div>
+        <div id="boxLit" style="display:none"><div class="rot">Litros</div><input type="text" id="dLit" class="grande" inputmode="decimal" placeholder="0,0" autocomplete="off"></div></div>
+      <div class="passo" id="d4"><h2><span class="num">4</span> Horímetro / km e hora</h2>
+        <div class="rot" id="leitRot">Horímetro / km da máquina</div>
+        <input type="text" id="leit" class="grande" inputmode="decimal" placeholder="Ex.: 12345,6" autocomplete="off">
+        <div class="rot">Data e hora</div>
+        <input type="datetime-local" id="dDh"></div>
+      <button class="enviar" id="envDist" disabled>ENVIAR DISTRIBUIÇÃO</button>
+      <div class="falta" id="faltaDist"></div>
+    </section>
+
+    <!-- ===== ENTRADA ===== -->
+    <section id="secEnt" style="display:none">
+      <div class="pedido sem" id="pedCard"><div class="rotp">Nº do pedido</div><b id="pedNum">—</b><small id="pedTxt"></small></div>
+      <div class="passo" id="e1"><h2><span class="num">1</span> Posto e combustível</h2>
+        <select id="posto"><option value="">Escolha o posto</option></select>
+        <input type="text" id="postoOutro" placeholder="Nome do posto (como está na nota)" style="display:none;margin-top:8px" autocomplete="off">
+        <div class="rot">Combustível</div>
+        <div class="opc" id="eComb"></div></div>
+      <div class="passo" id="e2"><h2><span class="num">2</span> Dados da notinha</h2>
+        <div class="rot">Data e hora</div>
+        <input type="datetime-local" id="eDh">
+        <div class="dois">
+          <div><div class="rot">Litros</div><input type="text" id="eLit" class="grande" inputmode="decimal" placeholder="0,00" autocomplete="off"></div>
+          <div><div class="rot">Valor total (R$)</div><input type="text" id="eVal" class="grande" inputmode="decimal" placeholder="0,00" autocomplete="off"></div>
+        </div>
+        <div class="info" id="preco" style="display:none"></div>
+        <div id="notaBox" style="display:none"><div class="rot">Número da nota (só quando está sem nº de pedido)</div>
+          <input type="text" id="nota" inputmode="numeric" placeholder="Nº da notinha / cupom" autocomplete="off"></div></div>
+      <div class="passo" id="e3"><h2><span class="num">3</span> Foto da notinha</h2>
+        <label class="foto" for="arq"><span id="fotoTxt">📷 Tirar a foto da nota</span><input type="file" id="arq" accept="image/*" capture="environment"></label>
+        <img id="prev" alt="Foto da nota">
+        <div class="peq">A nota inteira, bem legível: valor, litros e o nº do pedido.</div></div>
+      <button class="enviar" id="envEnt" disabled>ENVIAR ENTRADA NO TANQUE</button>
+      <div class="falta" id="faltaEnt"></div>
+    </section>
+
+    <div class="titulo" style="margin-top:22px">Últimos lançamentos</div>
+    <div class="ult" id="ult">—</div>
+  </div>
+  <div class="peq" id="versao"></div>
+</main>
+
+<div id="aviso"><div class="grande2" id="avIcone"></div><h3 id="avTit"></h3><p id="avTxt"></p><button id="avOk">OK</button></div>
+
+<script>
+const SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbyKQmd-Ljy8RWci2Cp4vw-U2TDwyIha-HFq5Ax9_nouhrBW_L8EoV9VctYPqfemmaEK/exec';
+const CODIGO = () => 'MIGRAR-2026';
+const VERSAO = 'Comboio v1';
+const $ = id => document.getElementById(id);
+const LS = { get(k, d) { try { const v = localStorage.getItem(k); return v === null ? d : v; } catch (e) { return d; } },
+             set(k, v) { try { localStorage.setItem(k, v); } catch (e) {} } };
+const FAIXA = { 'Diesel': [3, 12], 'Arla 32': [1, 10] };
+const chave = s => String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\s+/g, ' ').trim();
+
+let lista = JSON.parse(LS.get('cb_lista', 'null')) || { comboio: [], combustiveis: ['Diesel', 'Arla 32'], comTotalizador: ['Diesel'], maquinas: [], operadores: [], postos: [], saldo: {}, totalizador: {}, ultimos: [] };
+let modo = LS.get('cb_modo', 'dist');
+let d = { veic: '', comb: 'Diesel' }, e = { comb: 'Diesel', foto: null };
+if (!LS.get('abast_ap', '')) LS.set('abast_ap', 'D' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8));
+const APARELHO = LS.get('abast_ap', '');
+
+/* ---------- números ---------- */
+function numBR(t) {
+  t = String(t || '').trim(); if (!t) return 0;
+  if (t.indexOf(',') >= 0) t = t.replace(/\./g, '').replace(',', '.');
+  else if ((t.match(/\./g) || []).length > 1) t = t.replace(/\./g, '');
+  const n = parseFloat(t); return isFinite(n) && n > 0 ? n : 0;
+}
+function leitNum(v) { const t = String(v || '').trim().replace(/\./g, '').replace(',', '.'); const n = parseFloat(t); return (isFinite(n) && n > 0 && n < 100000000) ? n : 0; }
+const fmt = (n, c) => Number(n || 0).toLocaleString('pt-BR', { minimumFractionDigits: c == null ? 1 : c, maximumFractionDigits: c == null ? 1 : c });
+const brl = n => n.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL', minimumFractionDigits: 2, maximumFractionDigits: 3 });
+function agoraLocal() { const x = new Date(); x.setMinutes(x.getMinutes() - x.getTimezoneOffset()); return x.toISOString().slice(0, 16); }
+
+/* ---------- acesso: só o operador do comboio ---------- */
+function ehComboio(n) { return !!n && (lista.comboio || []).some(o => chave(o) === chave(n)); }
+function montarOperadores() {
+  const o = $('oper'), atual = LS.get('uso_oper', '');
+  o.length = 1;
+  (lista.operadores || []).forEach(n => { const op = document.createElement('option'); op.value = n; op.textContent = n; o.appendChild(op); });
+  if (atual && (lista.operadores || []).indexOf(atual) >= 0) o.value = atual;
+  const m = $('opMaq'), am = m.value;
+  m.length = 1;
+  (lista.operadores || []).forEach(n => { const op = document.createElement('option'); op.value = n; op.textContent = n; m.appendChild(op); });
+  if (am) m.value = am;
+}
+function acesso() {
+  const pode = ehComboio($('oper').value);
+  $('area').style.display = pode ? '' : 'none';
+  $('bloq').style.display = $('oper').value && !pode ? 'block' : 'none';
+  $('p0').classList.toggle('ok', pode);
+  LS.set('migrar_comboio', ehComboio(LS.get('uso_oper', '')) ? '1' : '');
+  $('tit').textContent = 'Comboio · ' + (lista.veiculoComboio || 'CCB 01');
+}
+
+/* ---------- tanque e últimos ---------- */
+function montarTanque() {
+  const t = $('tanque'); t.textContent = '';
+  (lista.combustiveis || []).forEach(c => {
+    const s = (lista.saldo || {})[c] || { litros: 0, custo: 0 };
+    const div = document.createElement('div'); if (s.litros < 0) div.className = 'neg';
+    div.innerHTML = '<span></span><b></b><small></small>';
+    div.children[0].textContent = 'Tanque · ' + c; div.children[1].textContent = fmt(s.litros) + ' L';
+    div.children[2].textContent = s.custo ? 'custo médio ' + brl(s.custo) + '/L' : 'sem entrada ainda';
+    t.appendChild(div);
+  });
+  const u = $('ult'); u.textContent = '';
+  (lista.ultimos || []).forEach(x => {
+    const div = document.createElement('div');
+    div.textContent = (x.tipo === 'ENTRADA' ? '⛽ ' : '🚜 ') + x.dh + ' · ' + x.veic + ' · ' + fmt(x.litros) + ' L ' + x.comb;
+    if (x.conf && /CONFERIR/.test(x.conf)) { const c = document.createElement('div'); c.className = 'c'; c.textContent = '⚠️ ' + x.conf; div.appendChild(c); }
+    u.appendChild(div);
+  });
+  if (!u.children.length) u.textContent = 'Nenhum lançamento ainda.';
+}
+
+/* ---------- modo ---------- */
+function mudarModo(m) {
+  modo = m; LS.set('cb_modo', m);
+  $('mDist').classList.toggle('sel', m === 'dist'); $('mEnt').classList.toggle('sel', m === 'ent');
+  $('secDist').style.display = m === 'dist' ? '' : 'none'; $('secEnt').style.display = m === 'ent' ? '' : 'none';
+  if (m === 'ent') reservar();
+}
+$('mDist').onclick = () => mudarModo('dist');
+$('mEnt').onclick = () => mudarModo('ent');
+
+/* ---------- distribuição ---------- */
+function totAnterior(c) { const l = Number(LS.get('cb_tot_' + c, '0')) || 0, s = Number((lista.totalizador || {})[c]) || 0; return Math.max(l, s); }
+function comTot() { return (lista.comTotalizador || []).indexOf(d.comb) >= 0; }
+function montarMaquinas() {
+  const b = $('busca').value.trim().toUpperCase(), box = $('veic');
+  box.textContent = '';
+  const itens = (lista.maquinas || []).filter(v => !b || (v.id + ' ' + (v.detalhe || '')).toUpperCase().indexOf(b) >= 0);
+  itens.forEach(v => {
+    const bt = document.createElement('button'); bt.type = 'button'; bt.textContent = v.id;
+    if (v.detalhe) { const s = document.createElement('small'); s.textContent = v.detalhe; bt.appendChild(s); }
+    if (d.veic === v.id) bt.className = 'sel';
+    bt.onclick = () => {
+      d.veic = v.id;
+      const ops = JSON.parse(LS.get('cb_op_maq', '{}')); if (ops[v.id] && !$('opMaq').value) $('opMaq').value = ops[v.id];
+      montarMaquinas(); atualizarDist();
+    };
+    box.appendChild(bt);
+  });
+  if (!itens.length) box.textContent = (lista.maquinas || []).length ? 'Nenhuma máquina com esse número.' : 'Lista ainda não carregada. Abra o aplicativo uma vez com sinal.';
+}
+function montarComb(box, obj, depois) {
+  box.textContent = '';
+  (lista.combustiveis || ['Diesel', 'Arla 32']).forEach(c => { const b = document.createElement('button'); b.type = 'button'; b.textContent = c; if (obj.comb === c) b.className = 'sel';
+    b.onclick = () => { obj.comb = c; montarComb(box, obj, depois); depois(); }; box.appendChild(b); });
+}
+function prepTot() {
+  $('boxTot').style.display = comTot() ? '' : 'none'; $('boxLit').style.display = comTot() ? 'none' : '';
+  const ant = totAnterior(d.comb);
+  if (comTot() && (!$('tIni').value || $('tIni').dataset.auto === '1')) { $('tIni').value = ant ? fmt(ant, 1) : ''; $('tIni').dataset.auto = '1'; }
+}
+function litrosDist() {
+  if (!comTot()) return numBR($('dLit').value);
+  const a = leitNum($('tIni').value) || 0, b = leitNum($('tFim').value);
+  return b > a ? Math.round((b - a) * 100) / 100 : 0;
+}
+function atualizarDist() {
+  const v = (lista.maquinas || []).find(x => x.id === d.veic);
+  const horim = v ? (/hor/i.test(v.medidor || '') || /^(TRA|PCA)/i.test(v.id)) : false;
+  $('leitRot').textContent = v ? (horim ? 'Horímetro da máquina (horas)' : 'Km da máquina (hodômetro)') : 'Horímetro / km da máquina';
+  const lit = litrosDist(), inf = $('tInfo');
+  if (comTot()) {
+    const a = leitNum($('tIni').value), b = leitNum($('tFim').value), ant = totAnterior(d.comb);
+    if (b) {
+      inf.style.display = 'block';
+      if (!(b > a)) { inf.className = 'info ruim'; inf.textContent = 'O fim tem que ser maior que o início.'; }
+      else {
+        const gap = ant && a ? Math.round((a - ant) * 10) / 10 : 0;
+        inf.className = 'info' + (Math.abs(gap) > 1 ? ' alerta' : '');
+        inf.textContent = 'Litros: ' + fmt(lit) + ' L' + (Math.abs(gap) > 1 ? '\nAtenção: o início está ' + fmt(gap) + ' L diferente do último registro (' + fmt(ant) + '). Vai para conferência.' : '');
+      }
+    } else inf.style.display = 'none';
+  }
+  const ok = { d1: !!d.veic, d2: !!$('opMaq').value, d3: lit > 0 && lit < 2000, d4: leitNum($('leit').value) > 0 && !!$('dDh').value };
+  Object.keys(ok).forEach(k => $(k).classList.toggle('ok', ok[k]));
+  const falta = [];
+  if (!ok.d1) falta.push('máquina'); if (!ok.d2) falta.push('operador da máquina'); if (!ok.d3) falta.push(comTot() ? 'totalizador da bomba' : 'litros'); if (!ok.d4) falta.push('horímetro/km');
+  $('envDist').disabled = falta.length > 0 || !ehComboio($('oper').value);
+  $('faltaDist').textContent = falta.length ? 'Falta: ' + falta.join(', ') + '.' : '';
+}
+$('busca').oninput = montarMaquinas;
+$('opMaq').onchange = atualizarDist;
+$('tIni').oninput = () => { $('tIni').dataset.auto = ''; atualizarDist(); };
+['tFim', 'dLit', 'leit', 'dDh'].forEach(id => { $(id).oninput = atualizarDist; });
+
+$('envDist').onclick = async () => {
+  const lit = litrosDist();
+  const reg = { id: 'C' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7), app: 'comboio', acao: 'dist', por: $('oper').value,
+                veiculo: d.veic, operador: $('opMaq').value, combustivel: d.comb, litros: lit, leitura: leitNum($('leit').value), dataHora: $('dDh').value,
+                totIni: comTot() ? (leitNum($('tIni').value) || 0) : '', totFim: comTot() ? leitNum($('tFim').value) : '', estado: 'pendente' };
+  try { await filaPut(reg); } catch (x) { mostrar('⚠️', 'Não consegui guardar no celular', 'Libere espaço no aparelho e tente de novo.'); return; }
+  const ops = JSON.parse(LS.get('cb_op_maq', '{}')); ops[d.veic] = reg.operador; LS.set('cb_op_maq', JSON.stringify(ops));
+  if (comTot()) LS.set('cb_tot_' + d.comb, String(reg.totFim));
+  if (lista.saldo && lista.saldo[d.comb]) { lista.saldo[d.comb].litros = Math.round((lista.saldo[d.comb].litros - lit) * 100) / 100; LS.set('cb_lista', JSON.stringify(lista)); }
+  const qual = reg.veiculo + ' · ' + fmt(lit) + ' L de ' + reg.combustivel;
+  d.veic = ''; ['tFim', 'dLit', 'leit', 'busca'].forEach(id => { $(id).value = ''; }); $('opMaq').value = ''; $('tIni').value = ''; $('tIni').dataset.auto = '1';
+  $('dDh').value = agoraLocal(); prepTot(); montarMaquinas(); montarTanque(); atualizarDist();
+  const r = await enviarFila();
+  if (r.pendentes === 0 && r.erros === 0) mostrar('✅', 'Distribuição enviada!', qual);
+  else if (r.erros > 0) mostrar('⚠️', 'Guardado, mas há um problema', 'Veja o aviso laranja no topo da tela.');
+  else mostrar('📥', 'Guardado no celular', qual + '\nSem sinal agora. Vai enviar sozinho quando pegar sinal.');
+};
+
+/* ---------- entrada (compra no posto) ---------- */
+function mostrarPedido() {
+  const n = LS.get('abast_pedido', ''), c = $('pedCard');
+  c.className = 'pedido' + (n ? '' : ' sem');
+  $('notaBox').style.display = n ? 'none' : 'block';
+  $('pedNum').textContent = n || 'sem número';
+  $('pedTxt').textContent = n ? 'Fale este número ao frentista ANTES de abastecer o comboio, para ele anotar na nota.'
+    : (navigator.onLine ? 'Buscando número…' : 'Sem sinal: o número vem quando o celular pegar sinal. Anote na nota que foi sem número.');
+  atualizarEnt();
+}
+let reservando = false;
+async function reservar() {
+  if (reservando || LS.get('abast_pedido', '') || !navigator.onLine || !$('oper').value) { mostrarPedido(); return; }
+  reservando = true;
+  try {
+    const x = await fetch(SCRIPT_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify({ app: 'abast', acao: 'reservar', codigo: CODIGO(), por: $('oper').value, aparelho: APARELHO }) });
+    const j = await x.json();
+    if (j.ok && j.numero) LS.set('abast_pedido', j.numero);
+  } catch (x) {} finally { reservando = false; mostrarPedido(); }
+}
+function montarPostos() {
+  const p = $('posto'), atual = p.value || LS.get('cb_posto', '');
+  p.length = 1;
+  (lista.postos || []).forEach(n => { const op = document.createElement('option'); op.value = n; op.textContent = n; p.appendChild(op); });
+  const o = document.createElement('option'); o.value = '__outro'; o.textContent = 'Outro posto…'; p.appendChild(o);
+  if (atual && ((lista.postos || []).indexOf(atual) >= 0 || atual === '__outro')) p.value = atual;
+  $('postoOutro').style.display = p.value === '__outro' ? '' : 'none';
+}
+function postoAtual() { return $('posto').value === '__outro' ? $('postoOutro').value.trim().toUpperCase() : $('posto').value; }
+function atualizarEnt() {
+  const lit = numBR($('eLit').value), val = numBR($('eVal').value), pr = $('preco');
+  let precoOk = false;
+  if (lit && val) {
+    const pl = val / lit, f = FAIXA[e.comb] || [1, 15];
+    precoOk = pl >= f[0] && pl <= f[1];
+    pr.style.display = 'block'; pr.className = 'info' + (precoOk ? '' : ' ruim');
+    pr.textContent = 'Preço por litro: ' + brl(pl) + (precoOk ? '' : ' — confira litros e valor');
+  } else pr.style.display = 'none';
+  const ok = { e1: !!postoAtual() && !!e.comb, e2: !!$('eDh').value && lit > 0 && val > 0 && precoOk && (!!LS.get('abast_pedido', '') || !!$('nota').value.trim()), e3: !!e.foto };
+  Object.keys(ok).forEach(k => $(k).classList.toggle('ok', ok[k]));
+  const falta = [];
+  if (!ok.e1) falta.push('posto'); if (!ok.e2) falta.push('dados da nota'); if (!ok.e3) falta.push('foto da nota');
+  $('envEnt').disabled = falta.length > 0 || !ehComboio($('oper').value);
+  $('faltaEnt').textContent = falta.length ? 'Falta: ' + falta.join(', ') + '.' : '';
+}
+$('posto').onchange = () => { LS.set('cb_posto', $('posto').value); $('postoOutro').style.display = $('posto').value === '__outro' ? '' : 'none'; atualizarEnt(); };
+['postoOutro', 'eLit', 'eVal', 'nota', 'eDh'].forEach(id => { $(id).oninput = atualizarEnt; });
+$('arq').onchange = async ev => {
+  const f = ev.target.files[0]; if (!f) return;
+  $('fotoTxt').textContent = 'Preparando a foto…';
+  try { e.foto = await reduzir(f); } catch (x) { e.foto = null; mostrar('⚠️', 'Não consegui ler a foto', 'Tire a foto de novo.'); }
+  if (e.foto) { $('prev').src = 'data:image/jpeg;base64,' + e.foto; $('prev').style.display = 'block'; $('fotoTxt').textContent = '📷 Tirar outra foto'; }
+  else $('fotoTxt').textContent = '📷 Tirar a foto da nota';
+  atualizarEnt();
+};
+function reduzir(file) {
+  return new Promise((res, rej) => {
+    const url = URL.createObjectURL(file), img = new Image();
+    img.onload = () => {
+      const M = 1800, k = Math.min(1, M / Math.max(img.width, img.height));
+      const c = document.createElement('canvas'); c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
+      c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+      URL.revokeObjectURL(url); res(c.toDataURL('image/jpeg', 0.75).split(',')[1]);
+    };
+    img.onerror = () => { URL.revokeObjectURL(url); rej(new Error('img')); };
+    img.src = url;
+  });
+}
+$('envEnt').onclick = async () => {
+  const ped = LS.get('abast_pedido', '');
+  const reg = { id: 'C' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7), app: 'comboio', acao: 'entrada', por: $('oper').value,
+                posto: postoAtual(), combustivel: e.comb, dataHora: $('eDh').value, litros: numBR($('eLit').value), valor: numBR($('eVal').value),
+                nota: ped ? '' : $('nota').value.trim(), pedido: ped, aparelho: APARELHO, foto: e.foto, estado: 'pendente' };
+  try { await filaPut(reg); } catch (x) { mostrar('⚠️', 'Não consegui guardar no celular', 'Libere espaço no aparelho e tente de novo.'); return; }
+  LS.set('abast_pedido', '');
+  if (lista.saldo && lista.saldo[e.comb]) { lista.saldo[e.comb].litros = Math.round((lista.saldo[e.comb].litros + reg.litros) * 100) / 100; LS.set('cb_lista', JSON.stringify(lista)); }
+  const qual = (ped ? 'Pedido ' + ped + '\n' : '') + fmt(reg.litros) + ' L de ' + reg.combustivel + ' · ' + brl(reg.valor);
+  e.foto = null; ['eLit', 'eVal', 'nota'].forEach(id => { $(id).value = ''; });
+  $('eDh').value = agoraLocal(); $('prev').style.display = 'none'; $('prev').src = ''; $('arq').value = ''; $('fotoTxt').textContent = '📷 Tirar a foto da nota';
+  montarTanque(); mostrarPedido();
+  const r = await enviarFila();
+  if (r.pendentes === 0 && r.erros === 0) mostrar('✅', 'Entrada no tanque enviada!', qual);
+  else if (r.erros > 0) mostrar('⚠️', 'Guardado, mas há um problema', 'Veja o aviso laranja no topo da tela.');
+  else mostrar('📥', 'Guardado no celular', qual + '\nSem sinal agora. Vai enviar sozinho quando pegar sinal.');
+};
+
+/* ---------- fila no aparelho (IndexedDB) ---------- */
+let dbp;
+function db() {
+  if (!dbp) dbp = new Promise((res, rej) => {
+    const r = indexedDB.open('comboio_frota', 1);
+    r.onupgradeneeded = () => r.result.createObjectStore('fila', { keyPath: 'id' });
+    r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error);
+  });
+  return dbp;
+}
+async function dbOp(m, fn) {
+  const x = await db();
+  return new Promise((res, rej) => { const t = x.transaction('fila', m), s = t.objectStore('fila'); const q = fn(s);
+    t.oncomplete = () => res(q && q.result); t.onerror = () => rej(t.error); });
+}
+const filaTodos = () => dbOp('readonly', s => s.getAll());
+const filaPut = o => dbOp('readwrite', s => s.put(o));
+const filaDel = id => dbOp('readwrite', s => s.delete(id));
+
+let enviando = false;
+async function enviarFila() {
+  if (enviando) return { pendentes: -1, erros: 0 };
+  enviando = true; let mudou = false;
+  try {
+    const todos = (await filaTodos()).sort((a, b) => a.id < b.id ? -1 : 1);
+    for (const r of todos) {
+      if (r.estado === 'erro') continue;
+      if (!navigator.onLine) break;
+      let resp;
+      try {
+        const x = await fetch(SCRIPT_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(Object.assign({}, r, { codigo: CODIGO() })) });
+        resp = await x.json();
+      } catch (x) { break; }
+      if (resp && resp.ok) {
+        await filaDel(r.id); mudou = true;
+        if (resp.proximo && !LS.get('abast_pedido', '')) LS.set('abast_pedido', resp.proximo);
+        if (resp.saldo) { lista.saldo = resp.saldo; LS.set('cb_lista', JSON.stringify(lista)); }
+      }
+      else if (resp && resp.fatal) { r.estado = 'erro'; r.msg = resp.msg; await filaPut(r); }
+      else break;
+    }
+  } finally { enviando = false; }
+  const resto = await filaTodos();
+  const erros = resto.filter(r => r.estado === 'erro').length;
+  painelFila(resto); mostrarPedido(); montarTanque();
+  if (!resto.some(r => r.estado !== 'erro') && modo === 'ent') reservar();
+  if (mudou) carregarLista();
+  return { pendentes: resto.length - erros, erros };
+}
+function painelFila(resto) {
+  const f = $('fila'); f.textContent = '';
+  if (!resto.length) { f.style.display = 'none'; return; }
+  f.style.display = 'block';
+  const pend = resto.filter(r => r.estado !== 'erro'), err = resto.filter(r => r.estado === 'erro');
+  if (pend.length) { const x = document.createElement('div'); x.textContent = '📥 ' + pend.length + ' lançamento(s) guardado(s) no celular, esperando sinal.'; f.appendChild(x); }
+  err.forEach(r => {
+    const x = document.createElement('div'); x.className = 'erro';
+    x.textContent = '⚠️ ' + (r.acao === 'entrada' ? 'Entrada ' + (r.pedido || r.nota) : 'Distribuição ' + r.veiculo) + ' · ' + fmt(r.litros) + ' L: ' + r.msg; f.appendChild(x);
+    const b = document.createElement('button'); b.textContent = 'Apagar e lançar de novo'; b.onclick = async () => { await filaDel(r.id); painelFila(await filaTodos()); }; f.appendChild(b);
+  });
+  if (pend.length) { const b = document.createElement('button'); b.textContent = 'Tentar enviar agora'; b.onclick = enviarFila; f.appendChild(b); }
+}
+
+function mostrar(ic, tit, txt) { $('avIcone').textContent = ic; $('avTit').textContent = tit; $('avTxt').textContent = txt; $('aviso').style.display = 'flex'; }
+$('avOk').onclick = () => { $('aviso').style.display = 'none'; };
+
+/* ---------- lista: baixa com sinal, guarda no aparelho ---------- */
+async function carregarLista() {
+  if (!navigator.onLine) return;
+  try {
+    const x = await fetch(SCRIPT_URL + '?app=comboio&lista=1&k=' + encodeURIComponent(CODIGO()));
+    const j = await x.json();
+    if (j.ok) {
+      const pend = (await filaTodos()).filter(r => r.estado !== 'erro');
+      lista = j; LS.set('comboio_ops', JSON.stringify(j.comboio || []));
+      pend.forEach(r => { const s = lista.saldo[r.combustivel]; if (s) s.litros = Math.round((s.litros + (r.acao === 'entrada' ? 1 : -1) * r.litros) * 100) / 100; });
+      LS.set('cb_lista', JSON.stringify(j));
+      montarOperadores(); acesso(); montarTanque(); montarMaquinas(); montarPostos(); prepTot(); atualizarDist(); atualizarEnt();
+    }
+  } catch (x) { /* sem sinal: usa a lista guardada */ }
+}
+function rede() { $('rede').textContent = navigator.onLine ? 'com sinal' : 'SEM SINAL (guarda e envia depois)'; }
+addEventListener('online', () => { rede(); carregarLista(); enviarFila(); });
+addEventListener('offline', () => { rede(); mostrarPedido(); });
+setInterval(() => { if (navigator.onLine) enviarFila(); }, 60000);
+document.addEventListener('visibilitychange', () => { if (!document.hidden && navigator.onLine) enviarFila(); });
+
+$('oper').onchange = () => { LS.set('uso_oper', $('oper').value); acesso(); atualizarDist(); atualizarEnt(); if (modo === 'ent') reservar(); };
+$('dDh').value = agoraLocal(); $('eDh').value = agoraLocal(); $('tIni').dataset.auto = '1';
+montarOperadores(); acesso(); montarTanque();
+montarComb($('dComb'), d, () => { $('tIni').dataset.auto = '1'; $('tIni').value = ''; prepTot(); atualizarDist(); });
+montarComb($('eComb'), e, atualizarEnt);
+montarMaquinas(); montarPostos(); prepTot(); atualizarDist(); mudarModo(modo); rede(); mostrarPedido(); carregarLista(); enviarFila();
+$('versao').textContent = 'Migrar Soluções · ' + VERSAO;
+try {
+  localStorage.setItem('migrar_modulo', 'comboio');
+  if (localStorage.getItem('rh_token')) $('navRh').style.display = '';
+  document.querySelectorAll('#modulos a').forEach(a => a.addEventListener('click', () => { try { localStorage.setItem('migrar_modulo', a.dataset.mod); } catch (x) {} }));
+} catch (x) {}
+if ('serviceWorker' in navigator && location.protocol.indexOf('http') === 0) navigator.serviceWorker.register('sw.js').catch(() => {});
+</script>
+</body>
+</html>
