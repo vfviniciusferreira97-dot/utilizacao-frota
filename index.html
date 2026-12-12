@@ -54,9 +54,11 @@
   #aviso p { font-size:19px; max-width:420px; }
   #aviso button { margin-top:24px; padding:18px 40px; font-size:22px; font-weight:800; border-radius:14px; border:0; background:#fff; color:var(--verde); }
   .peq { font-size:14px; opacity:.7; text-align:center; margin-top:8px; }
-  .modulos { display:grid; grid-auto-flow:column; grid-auto-columns:1fr; gap:8px; margin:0 0 14px; }
-  .modulos a { text-align:center; padding:12px 4px; font-size:16px; font-weight:800; border-radius:12px; border:2px solid #d5dbd7; background:#f1f3f2; color:#111; text-decoration:none; }
-  .modulos a.ativo { background:#111; color:#fff; border-color:#111; }
+  .modulos { display:grid; grid-auto-flow:column; grid-auto-columns:1fr; gap:6px; margin:0 0 14px; }
+  .modulos a { display:flex; flex-direction:column; align-items:center; justify-content:center; gap:3px; min-height:58px; padding:8px 2px 7px; font-size:13px; font-weight:600; letter-spacing:-.01em; line-height:1.15; text-align:center; border-radius:10px; border:1px solid #cfd8d3; background:#fff; color:#2b3632; text-decoration:none; }
+  .modulos a svg { width:22px; height:22px; fill:none; stroke:currentColor; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round; }
+  .modulos a.ativo { background:#14302A; color:#fff; border-color:#14302A; }
+  .modulos a:focus-visible { outline:3px solid #2F7A4B; outline-offset:2px; }
   .notcard { background:#fff8e1; border:2px solid #ffcc80; border-radius:16px; padding:12px 14px; margin-bottom:14px; font-size:16px; line-height:1.35; }
   .notcard b { display:block; font-size:17px; margin-bottom:4px; }
   .notcard button { margin-top:10px; width:100%; padding:13px; font-size:18px; font-weight:800; border-radius:12px; border:0; background:#e65c00; color:#fff; }
@@ -66,8 +68,8 @@
 <header><img src="logo-migrar.png" alt="Migrar Soluções"><small id="rede"></small></header>
 <div class="faixa"></div>
 <main>
-  <nav class="modulos" id="modulos"><a class="ativo" href="./?m=frota" data-mod="frota">🚜 Máquina</a><a href="abast.html" data-mod="abast">⛽ Abastecer</a><a href="comboio.html" data-mod="comboio" id="navCb">🛢️ Comboio</a><a href="rh.html" data-mod="rh" id="navRh" style="display:none">👷 Equipe</a><a href="painel.html" data-mod="painel" id="navPn" style="display:none">📊 Painel</a></nav>
-  <div class="titulo">Registro de utilização da frota</div>
+  <nav class="modulos" id="modulos"><a class="ativo" href="./?m=frota" data-mod="frota"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 17a9 9 0 1 1 17 0"/><path d="M12 14l4.2-4.2"/><circle cx="12" cy="14" r="1.2"/></svg><span>Km/Horímetro</span></a><a href="abast.html" data-mod="abast"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 21V5a2 2 0 0 1 2-2h6a2 2 0 0 1 2 2v16"/><path d="M3 21h12"/><path d="M4 10h10"/><path d="M14 8h2a2 2 0 0 1 2 2v6a1.5 1.5 0 0 0 3 0V9l-3-3"/></svg><span>Abastecer</span></a><a href="comboio.html" data-mod="comboio" id="navCb"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 6.5h11.5v10H2.5z"/><path d="M14 9.5h4l3.5 3.5v3.5H14"/><circle cx="6.5" cy="17.5" r="1.8"/><circle cx="17.5" cy="17.5" r="1.8"/></svg><span>Comboio</span></a><a href="rh.html" data-mod="rh" id="navRh" style="display:none"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.2"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6"/><path d="M16 4.6a3 3 0 0 1 0 6"/><path d="M18 14.6c1.9.7 3 2.6 3 5.4"/></svg><span>Equipe</span></a><a href="painel.html" data-mod="painel" id="navPn" style="display:none"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 20V11"/><path d="M11 20V5"/><path d="M17 20v-6"/><path d="M3 20h18"/></svg><span>Painel</span></a></nav>
+  <div class="titulo">Controle de km e horímetro</div>
   <div id="fila"></div>
 
   <div class="passo" id="p1"><h2><span class="num">1</span> Quem é você?</h2>
@@ -335,7 +337,7 @@ montarOperadores(); montarVeiculos(); montarImpl(); atualizar(); rede(); carrega
 notMostrar();
 /* renova o registro do aviso 1x por dia (o token do celular pode mudar) */
 if (window.MigrarAvisos && MigrarAvisos.estado() === 'granted' && LS.get('not_dia', '') !== new Date().toDateString()) setTimeout(() => notRegistrar(false), 4000);
-$('versao').textContent = 'Migrar Soluções · v7.5';
+$('versao').textContent = 'Migrar Soluções · v7.6';
 try {
   localStorage.setItem('migrar_modulo', 'frota');
   navComboio();
