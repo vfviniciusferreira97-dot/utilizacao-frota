@@ -1,0 +1,376 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#ffffff">
+<meta name="robots" content="noindex">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon-180.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Migrar Soluções">
+<title>Migrar Soluções · Painel de gestão</title>
+<style>
+  :root { --tx:#111; --tx2:#555; --tx3:#777; --borda:#dfe3e0; --fundo:#f6f8f6; --card:#fff; --serie:#2a7a4b; --serie2:#9cc9ad;
+          --bom:#1e7d32; --aviso:#a15c00; --serio:#b3261e; --grid:#eceeed; }
+  * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  body { margin:0; font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; background:var(--fundo); color:var(--tx); font-size:16px; }
+  header { background:#fff; padding:10px 16px; position:sticky; top:0; z-index:5; display:flex; justify-content:space-between; align-items:center; gap:10px; }
+  header img { height:36px; display:block; }
+  header .dir { display:flex; align-items:center; gap:8px; font-size:13px; color:#444; }
+  header .dir span { background:#eef1ee; border-radius:999px; padding:5px 10px; font-weight:600; }
+  header button, .lnk { font-size:13px; padding:6px 10px; border-radius:9px; border:1.5px solid var(--borda); background:#fff; color:#111; cursor:pointer; text-decoration:none; }
+  .faixa { height:5px; background:linear-gradient(90deg,#02e601 0 34%,#02bdfb 34% 67%,#fc6700 67% 100%); position:sticky; top:56px; z-index:5; }
+  main { padding:14px 14px 50px; max-width:1180px; margin:0 auto; }
+  h1 { font-size:22px; margin:4px 2px 12px; }
+  h2 { font-size:15px; text-transform:uppercase; letter-spacing:.04em; color:var(--tx2); margin:0 0 10px; }
+  .card { background:var(--card); border:1px solid var(--borda); border-radius:14px; padding:14px; margin-bottom:14px; }
+  .sub { font-size:13px; color:var(--tx3); margin:-4px 0 10px; }
+  /* login */
+  #login { max-width:420px; margin:30px auto; }
+  #login label { display:block; font-size:14px; font-weight:700; color:var(--tx2); margin:12px 0 6px; }
+  #login input { width:100%; font-size:20px; padding:12px; border:2px solid var(--borda); border-radius:12px; }
+  #login .pin { text-align:center; letter-spacing:.3em; font-weight:800; }
+  .btn { width:100%; margin-top:16px; padding:16px; font-size:20px; font-weight:800; color:#fff; background:#111; border:0; border-radius:12px; cursor:pointer; }
+  .btn:disabled { background:#b8c4bc; }
+  .erro { background:#fdecea; color:var(--serio); font-weight:700; border-radius:10px; padding:10px 12px; margin-top:12px; display:none; }
+  /* barra de controle */
+  .barra { display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin-bottom:14px; }
+  .abas { display:flex; gap:6px; }
+  .abas button { padding:10px 16px; font-size:16px; font-weight:800; border-radius:11px; border:2px solid var(--borda); background:#f1f3f2; color:#111; cursor:pointer; }
+  .abas button.sel { background:#111; border-color:#111; color:#fff; }
+  .barra select { font-size:16px; padding:9px 10px; border-radius:10px; border:2px solid var(--borda); background:#fff; }
+  .barra .gerado { font-size:12px; color:var(--tx3); margin-left:auto; }
+  .barra .atual { font-size:14px; padding:9px 12px; border-radius:10px; border:2px solid var(--borda); background:#fff; cursor:pointer; }
+  /* KPIs */
+  .kpis { display:grid; grid-template-columns:repeat(auto-fill,minmax(170px,1fr)); gap:10px; margin-bottom:14px; }
+  .kpi { background:#fff; border:1px solid var(--borda); border-radius:14px; padding:12px 14px; }
+  .kpi span { display:block; font-size:12px; font-weight:700; color:var(--tx2); text-transform:uppercase; letter-spacing:.03em; }
+  .kpi b { display:block; font-size:26px; margin:4px 0 2px; font-variant-numeric:tabular-nums; }
+  .kpi small { font-size:12px; color:var(--tx3); }
+  .kpi small i { font-style:normal; font-weight:700; }
+  .grade2 { display:grid; grid-template-columns:1fr; gap:14px; }
+  @media (min-width:900px) { .grade2 { grid-template-columns:1fr 1fr; } .grade2 .card { margin-bottom:0; } .grade2 { margin-bottom:14px; } }
+  /* alertas */
+  .al { display:flex; gap:10px; align-items:flex-start; padding:8px 0; border-bottom:1px solid #f0f0f0; font-size:15px; }
+  .al:last-child { border-bottom:0; }
+  .al .ic { flex:none; font-weight:800; font-size:12px; border-radius:6px; padding:2px 7px; color:#fff; margin-top:1px; }
+  .al.serio .ic { background:var(--serio); } .al.aviso .ic { background:var(--aviso); }
+  .nada { color:var(--tx3); font-size:15px; }
+  /* gráfico */
+  .graf { position:relative; }
+  .graf svg { width:100%; height:auto; display:block; overflow:visible; }
+  .graf .bar { fill:var(--serie); }
+  .graf .bar.zero { fill:transparent; }
+  .graf .hit { fill:transparent; cursor:pointer; }
+  .graf .hit:hover + .bar, .graf g:hover .bar { fill:#1c5a36; }
+  .graf text { font-size:11px; fill:var(--tx3); }
+  .graf line.g { stroke:var(--grid); stroke-width:1; }
+  .graf line.base { stroke:#bbb; stroke-width:1; }
+  .dica { position:absolute; pointer-events:none; background:#111; color:#fff; font-size:13px; border-radius:8px; padding:6px 9px; white-space:pre; display:none; z-index:3; }
+  /* barras horizontais */
+  .hb { display:grid; grid-template-columns:minmax(110px,170px) 1fr auto; gap:6px 10px; align-items:center; font-size:14px; }
+  .hb .nm { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .hb .tr { height:14px; background:transparent; position:relative; }
+  .hb .tr i { position:absolute; left:0; top:0; bottom:0; background:var(--serie); border-radius:0 4px 4px 0; }
+  .hb .tr i.c2 { background:var(--serie2); }
+  .hb .vl { font-variant-numeric:tabular-nums; text-align:right; font-weight:600; }
+  .leg { display:flex; gap:14px; font-size:13px; color:var(--tx2); margin:0 0 10px; }
+  .leg i { display:inline-block; width:12px; height:12px; border-radius:3px; vertical-align:-1px; margin-right:5px; }
+  /* tabela */
+  .tab { overflow-x:auto; }
+  table { border-collapse:collapse; width:100%; font-size:14px; }
+  th, td { padding:8px 8px; border-bottom:1px solid #eee; text-align:right; white-space:nowrap; font-variant-numeric:tabular-nums; }
+  th { font-size:12px; color:var(--tx2); text-transform:uppercase; letter-spacing:.03em; cursor:pointer; position:sticky; top:0; background:#fff; user-select:none; }
+  th:first-child, td:first-child { text-align:left; position:sticky; left:0; background:#fff; }
+  th.ord::after { content:' ▾'; }
+  td .tag { display:inline-block; border-radius:6px; padding:1px 6px; font-size:12px; font-weight:800; color:#fff; }
+  .tag.serio { background:var(--serio); } .tag.aviso { background:var(--aviso); } .tag.bom { background:var(--bom); }
+  .comb { display:grid; grid-template-columns:repeat(auto-fill,minmax(120px,1fr)); gap:10px; }
+  .comb div { border:1px solid var(--borda); border-radius:12px; padding:10px 12px; }
+  .comb span { display:block; font-size:12px; font-weight:700; color:var(--tx2); text-transform:uppercase; }
+  .comb b { font-size:22px; font-variant-numeric:tabular-nums; }
+  .comb .neg b { color:var(--serio); }
+  .carreg { text-align:center; padding:40px 10px; color:var(--tx3); }
+  .nota { font-size:12px; color:var(--tx3); margin-top:8px; }
+  #vazioCtrl { text-align:center; padding:30px 14px; }
+  .peq { font-size:13px; color:var(--tx3); text-align:center; margin-top:16px; }
+</style>
+</head>
+<body>
+<header>
+  <a href="./?m=frota" title="Voltar ao app"><img src="logo-migrar.png" alt="Migrar Soluções"></a>
+  <div class="dir"><span id="quem" style="display:none"></span><button id="sair" style="display:none">Sair</button></div>
+</header>
+<div class="faixa"></div>
+<main>
+  <!-- ===== LOGIN ===== -->
+  <div class="card" id="login" style="display:none">
+    <h1>🔒 Painel de gestão</h1>
+    <div class="sub">Acesso restrito. Use o usuário e o PIN que você recebeu.</div>
+    <label for="lUsu">Usuário</label>
+    <input id="lUsu" type="text" autocomplete="username" autocapitalize="off" spellcheck="false">
+    <label for="lPin">PIN</label>
+    <input id="lPin" class="pin" type="password" inputmode="numeric" autocomplete="current-password" maxlength="12">
+    <div class="erro" id="lErro"></div>
+    <button class="btn" id="lEntrar">ENTRAR</button>
+    <div class="peq"><a class="lnk" href="./?m=frota">← Voltar ao app</a></div>
+  </div>
+
+  <!-- ===== PAINEL ===== -->
+  <div id="painel" style="display:none">
+    <div class="barra">
+      <div class="abas" id="abas"></div>
+      <select id="mes" aria-label="Mês"></select>
+      <button class="atual" id="atualizar" title="Buscar os dados de novo">↻ Atualizar</button>
+      <span class="gerado" id="gerado"></span>
+    </div>
+
+    <section id="secFrota" style="display:none">
+      <div id="frotaCorpo"><div class="carreg">Carregando o painel de frota…</div></div>
+    </section>
+
+    <section id="secCtrl" style="display:none">
+      <div class="card" id="vazioCtrl">Carregando…</div>
+    </section>
+  </div>
+  <div class="peq" id="versao"></div>
+</main>
+<div class="dica" id="dica"></div>
+
+<script>
+const SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbyKQmd-Ljy8RWci2Cp4vw-U2TDwyIha-HFq5Ax9_nouhrBW_L8EoV9VctYPqfemmaEK/exec';
+const VERSAO = 'Painel v1.0';
+const $ = id => document.getElementById(id);
+const LS = { get(k, d) { try { const v = localStorage.getItem(k); return v === null ? d : v; } catch (e) { return d; } },
+             set(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }, del(k) { try { localStorage.removeItem(k); } catch (e) {} } };
+if (!LS.get('abast_ap', '')) LS.set('abast_ap', 'D' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8));
+const MESES = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
+const nomeMes = m => MESES[+m.slice(5, 7) - 1] + '/' + m.slice(0, 4);
+const nf = (n, c) => Number(n || 0).toLocaleString('pt-BR', { minimumFractionDigits: c || 0, maximumFractionDigits: c || 0 });
+const brl = (n, c) => 'R$ ' + nf(n, c == null ? 0 : c);
+const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+let sess = { token: LS.get('pn_token', ''), nome: LS.get('pn_nome', ''), perfis: JSON.parse(LS.get('pn_perfis', '{}')) };
+let aba = LS.get('pn_aba', 'frota'), mesSel = '', dadosFrota = {}, ordem = { col: 'valor', desc: true };
+
+async function api(corpo) {
+  const x = await fetch(SCRIPT_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+    body: JSON.stringify(Object.assign({ app: 'painel', token: sess.token, aparelho: LS.get('abast_ap', '') }, corpo)) });
+  const j = await x.json();
+  if (j && j.sessao) { encerrar(); throw new Error(j.msg); }
+  return j;
+}
+
+/* ---------------- sessão ---------------- */
+function telas() {
+  const dentro = !!sess.token;
+  $('login').style.display = dentro ? 'none' : 'block';
+  $('painel').style.display = dentro ? '' : 'none';
+  $('quem').style.display = dentro ? '' : 'none'; $('sair').style.display = dentro ? '' : 'none';
+  $('quem').textContent = sess.nome;
+  if (!dentro) { setTimeout(() => $('lUsu').focus(), 50); return; }
+  const ab = $('abas'); ab.textContent = '';
+  const ops = [];
+  if (sess.perfis.frota) ops.push(['frota', '🚜 Frota']);
+  if (sess.perfis.controladoria) ops.push(['ctrl', '💰 Controladoria']);
+  if (!ops.some(o => o[0] === aba)) aba = ops.length ? ops[0][0] : 'frota';
+  ops.forEach(o => { const b = document.createElement('button'); b.textContent = o[1]; if (o[0] === aba) b.className = 'sel'; b.onclick = () => { aba = o[0]; LS.set('pn_aba', aba); telas(); carregar(); }; ab.appendChild(b); });
+  $('secFrota').style.display = aba === 'frota' ? '' : 'none';
+  $('secCtrl').style.display = aba === 'ctrl' ? '' : 'none';
+  $('mes').style.display = aba === 'frota' ? '' : 'none';
+}
+function encerrar() {
+  sess = { token: '', nome: '', perfis: {} }; dadosFrota = {};
+  ['pn_token', 'pn_nome', 'pn_perfis'].forEach(LS.del);
+  telas();
+}
+$('lEntrar').onclick = async () => {
+  const u = $('lUsu').value.trim(), p = $('lPin').value.trim();
+  $('lErro').style.display = 'none';
+  if (!u || !p) { $('lErro').textContent = 'Digite o usuário e o PIN.'; $('lErro').style.display = 'block'; return; }
+  $('lEntrar').disabled = true; $('lEntrar').textContent = 'ENTRANDO…';
+  try {
+    const j = await api({ acao: 'login', usuario: u, pin: p });
+    if (!j.ok) throw new Error(j.msg || 'Não foi possível entrar.');
+    sess = { token: j.token, nome: j.nome, perfis: j.perfis || {} };
+    LS.set('pn_token', j.token); LS.set('pn_nome', j.nome); LS.set('pn_perfis', JSON.stringify(sess.perfis)); LS.set('pn_usu', u);
+    $('lPin').value = '';
+    telas(); carregar();
+  } catch (e) { $('lErro').textContent = navigator.onLine ? e.message : 'Sem internet. O painel precisa de sinal.'; $('lErro').style.display = 'block'; }
+  $('lEntrar').disabled = false; $('lEntrar').textContent = 'ENTRAR';
+};
+$('lPin').addEventListener('keydown', e => { if (e.key === 'Enter') $('lEntrar').click(); });
+$('sair').onclick = async () => { const t = sess.token; encerrar(); try { await fetch(SCRIPT_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ app: 'painel', acao: 'sair', token: t }) }); } catch (e) {} };
+
+/* ---------------- carga ---------------- */
+async function carregar(forcar) {
+  if (!sess.token) return;
+  if (aba === 'frota') return carregarFrota(forcar);
+  return carregarCtrl();
+}
+async function carregarFrota(forcar) {
+  const k = mesSel || 'atual';
+  if (dadosFrota[k] && !forcar) return desenharFrota(dadosFrota[k]);
+  $('frotaCorpo').innerHTML = '<div class="carreg">Carregando o painel de frota…</div>';
+  try {
+    const j = await api({ acao: 'frota', mes: mesSel });
+    if (!j.ok) throw new Error(j.msg);
+    sess.perfis = j.perfis || sess.perfis; LS.set('pn_perfis', JSON.stringify(sess.perfis));
+    dadosFrota[k] = j.frota; dadosFrota[j.frota.mes] = j.frota;
+    if (!mesSel) mesSel = j.frota.mes;
+    desenharFrota(j.frota);
+  } catch (e) { $('frotaCorpo').innerHTML = '<div class="card carreg">⚠️ ' + esc(navigator.onLine ? e.message : 'Sem internet. O painel precisa de sinal.') + '</div>'; }
+}
+async function carregarCtrl() {
+  $('vazioCtrl').textContent = 'Carregando…';
+  try {
+    const j = await api({ acao: 'controladoria' });
+    if (!j.ok) throw new Error(j.msg);
+    const c = j.controladoria || {};
+    $('vazioCtrl').innerHTML = '<h2>Controladoria</h2><p>' + esc(c.msg || '') + '</p><div class="nota">DRE, fluxo de caixa, endividamento e resultado por equipe, publicados a partir da CONTROLADORIA_FINANCEIRA.</div>';
+    $('gerado').textContent = '';
+  } catch (e) { $('vazioCtrl').textContent = '⚠️ ' + e.message; }
+}
+$('mes').onchange = () => { mesSel = $('mes').value; carregarFrota(); };
+$('atualizar').onclick = () => { dadosFrota = {}; carregar(true); };
+
+/* ---------------- desenho: frota ---------------- */
+function delta(a, b, menorMelhor) {
+  if (!b) return '<small>sem base no mês anterior</small>';
+  const d = (a - b) / b * 100, r = Math.round(d);
+  if (r === 0) return '<small><i>=</i> igual ao mês anterior</small>';
+  const bom = menorMelhor ? d < 0 : d > 0;
+  return '<small><i style="color:' + (menorMelhor == null ? 'var(--tx2)' : bom ? 'var(--bom)' : 'var(--serio)') + '">' + (d > 0 ? '▲ ' : '▼ ') + Math.abs(r) + '%</i> vs mês anterior</small>';
+}
+function desenharFrota(f) {
+  const sel = $('mes'); sel.textContent = '';
+  (f.meses || [f.mes]).forEach(m => { const o = document.createElement('option'); o.value = m; o.textContent = nomeMes(m); if (m === f.mes) o.selected = true; sel.appendChild(o); });
+  $('gerado').textContent = 'Dados de ' + f.geradoEm;
+  const k = f.kpi, a = f.kpiAnt;
+  const base = f.comparaAteDia ? 'Comparação com ' + nomeMes(f.mesAnt) + ' até o dia ' + f.comparaAteDia + '.' : 'Comparação com ' + nomeMes(f.mesAnt) + ' inteiro.';
+  let h = '';
+  h += '<div class="kpis">';
+  h += kpiH('Gasto com combustível', brl(k.valor), delta(k.valor, a.valor, true));
+  h += kpiH('Litros abastecidos', nf(k.litros) + ' L', '<small>posto ' + nf(k.posto) + ' L · comboio ' + nf(k.comboio) + ' L</small>');
+  h += kpiH('Preço médio do litro', brl(k.preco, 2), delta(k.preco, a.preco, true));
+  h += kpiH('Horas de máquina', nf(k.horas) + ' h', delta(k.horas, a.horas, null));
+  h += kpiH('Km rodados', nf(k.km) + ' km', delta(k.km, a.km, null));
+  h += kpiH('Manutenção e peças', brl(k.manutencao), '<small>notinhas lançadas no mês</small>');
+  h += '</div><div class="nota" style="margin:-6px 2px 14px">' + esc(base) + ' Horas e km vêm dos registros de início e fim no app.</div>';
+
+  // alertas
+  h += '<div class="card"><h2>Pontos de atenção</h2>';
+  h += f.alertas.length ? f.alertas.map(x => '<div class="al ' + x.nivel + '"><span class="ic">' + (x.nivel === 'serio' ? 'ALTO' : 'ATENÇÃO') + '</span><div>' + esc(x.txt) + '</div></div>').join('') : '<div class="nada">✓ Nada fora do normal neste mês.</div>';
+  h += '</div>';
+
+  // série diária + equipes
+  h += '<div class="grade2"><div class="card"><h2>Combustível por dia</h2><div class="sub">R$ abastecido em cada dia (posto + comboio)</div><div class="graf" id="gDia"></div></div>';
+  h += '<div class="card"><h2>Custo de frota por equipe</h2><div class="leg"><span><i style="background:var(--serie)"></i>Combustível</span><span><i style="background:var(--serie2)"></i>Manutenção e peças</span></div><div id="gEq"></div>';
+  h += '<div class="nota">Manutenção “rateio por peso” = notinhas lançadas para todas as equipes, ainda sem divisão.</div></div></div>';
+
+  // veículos
+  h += '<div class="card"><h2>Veículos e máquinas</h2><div class="sub">Consumo medido trecho a trecho pela leitura informada em cada abastecimento. Comparação com o histórico do próprio veículo (meses anteriores, mínimo 3 trechos). ⚠️ = 20% ou mais pior. Leituras digitadas erradas ficam fora da conta.</div><div class="tab" id="tVeic"></div></div>';
+
+  // comboio + manutenção
+  h += '<div class="grade2"><div class="card"><h2>Comboio (CCB 01)</h2><div id="cComb"></div></div>';
+  h += '<div class="card"><h2>Manutenção e peças por categoria</h2><div id="gMan"></div></div></div>';
+  $('frotaCorpo').innerHTML = h;
+
+  graficoDia(f.serie);
+  barrasEquipe(f.equipes);
+  tabelaVeic(f.veiculos);
+  comboio(f.comboio);
+  barrasSimples($('gMan'), (f.manutencao.categorias || []).map(c => ({ nm: c.cat, v: c.valor })), v => brl(v), 'Nenhuma notinha de manutenção ou peças no mês.');
+}
+function kpiH(t, v, s) { return '<div class="kpi"><span>' + esc(t) + '</span><b>' + v + '</b>' + s + '</div>'; }
+
+function graficoDia(serie) {
+  const box = $('gDia'), W = 560, H = 200, pl = 46, pb = 22, pt = 8, pr = 4;
+  const max = Math.max(1, ...serie.map(s => s.valor));
+  const passo = escalaPasso(max), topo = Math.ceil(max / passo) * passo;
+  const n = serie.length, bw = (W - pl - pr) / n, y = v => pt + (H - pt - pb) * (1 - v / topo);
+  let s = '<svg viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="Combustível por dia">';
+  for (let v = 0; v <= topo + 0.1; v += passo) s += '<line class="g" x1="' + pl + '" x2="' + (W - pr) + '" y1="' + y(v) + '" y2="' + y(v) + '"/><text x="' + (pl - 6) + '" y="' + (y(v) + 4) + '" text-anchor="end">' + curto(v) + '</text>';
+  serie.forEach((d, i) => {
+    const x = pl + i * bw, hgt = H - pb - y(d.valor), dia = +d.dia.slice(8, 10);
+    const txt = d.dia.slice(8, 10) + '/' + d.dia.slice(5, 7) + '\n' + brl(d.valor) + ' · ' + nf(d.litros) + ' L' + (d.horas ? '\n' + nf(d.horas, 1) + ' h de máquina' : '') + (d.km ? '\n' + nf(d.km) + ' km' : '');
+    s += '<g data-t="' + esc(txt) + '"><rect class="hit" x="' + x + '" y="' + pt + '" width="' + bw + '" height="' + (H - pt - pb) + '"/>';
+    if (d.valor > 0) s += '<path class="bar" d="' + barPath(x + bw * 0.15, H - pb, bw * 0.7, Math.max(hgt, 1)) + '"/>';
+    s += '</g>';
+    if (dia === 1 || dia % 5 === 0) s += '<text x="' + (x + bw / 2) + '" y="' + (H - 6) + '" text-anchor="middle">' + dia + '</text>';
+  });
+  s += '<line class="base" x1="' + pl + '" x2="' + (W - pr) + '" y1="' + (H - pb) + '" y2="' + (H - pb) + '"/></svg>';
+  box.innerHTML = s;
+  dicas(box);
+}
+function barPath(x, base, w, h) { const r = Math.min(4, w / 2, h); return 'M' + x + ',' + base + 'V' + (base - h + r) + 'Q' + x + ',' + (base - h) + ' ' + (x + r) + ',' + (base - h) + 'H' + (x + w - r) + 'Q' + (x + w) + ',' + (base - h) + ' ' + (x + w) + ',' + (base - h + r) + 'V' + base + 'Z'; }
+function escalaPasso(max) { const b = Math.pow(10, Math.floor(Math.log10(max / 4))); return [1, 2, 2.5, 5, 10].map(m => m * b).find(p => max / p <= 5) || b * 10; }
+function curto(v) { return v >= 1000 ? nf(v / 1000, v % 1000 ? 1 : 0) + ' mil' : nf(v); }
+function dicas(box) {
+  const d = $('dica');
+  box.querySelectorAll('g[data-t]').forEach(g => {
+    const mostrar = ev => { d.textContent = g.dataset.t; d.style.display = 'block'; const p = ev.touches ? ev.touches[0] : ev; d.style.left = Math.min(p.pageX + 12, document.documentElement.scrollWidth - d.offsetWidth - 8) + 'px'; d.style.top = (p.pageY - d.offsetHeight - 10) + 'px'; };
+    g.addEventListener('mousemove', mostrar); g.addEventListener('touchstart', mostrar, { passive: true });
+    g.addEventListener('mouseleave', () => { d.style.display = 'none'; });
+  });
+  document.addEventListener('touchstart', ev => { if (!ev.target.closest || !ev.target.closest('g[data-t]')) d.style.display = 'none'; }, { passive: true });
+}
+function barrasEquipe(eqs) {
+  const box = $('gEq');
+  if (!eqs.length) { box.innerHTML = '<div class="nada">Sem custo lançado no mês.</div>'; return; }
+  const max = Math.max(...eqs.map(e => e.total), 1);
+  box.innerHTML = '<div class="hb">' + eqs.map(e => {
+    const w1 = e.combustivel / max * 100, w2 = e.manutencao / max * 100;
+    return '<div class="nm" title="' + esc(e.equipe) + '">' + esc(e.equipe) + '</div><div class="tr" title="' + esc('Combustível ' + brl(e.combustivel) + ' (' + nf(e.litros) + ' L)\nManutenção e peças ' + brl(e.manutencao)) + '">' +
+      '<i style="width:' + w1 + '%"></i><i class="c2" style="left:calc(' + w1 + '% + 2px);width:' + w2 + '%;border-radius:0 4px 4px 0"></i></div><div class="vl">' + brl(e.total) + '</div>';
+  }).join('') + '</div>';
+  box.querySelectorAll('.hb .tr i:first-child').forEach(i => { if (i.nextElementSibling && parseFloat(i.nextElementSibling.style.width) > 0) i.style.borderRadius = '0'; });
+}
+function barrasSimples(box, itens, fmt, vazio) {
+  if (!itens.length) { box.innerHTML = '<div class="nada">' + esc(vazio) + '</div>'; return; }
+  const max = Math.max(...itens.map(i => i.v), 1);
+  box.innerHTML = '<div class="hb">' + itens.map(i => '<div class="nm" title="' + esc(i.nm) + '">' + esc(i.nm) + '</div><div class="tr"><i style="width:' + (i.v / max * 100) + '%"></i></div><div class="vl">' + fmt(i.v) + '</div>').join('') + '</div>';
+}
+const COLV = [
+  ['id', 'Veículo'], ['litros', 'Litros'], ['valor', 'R$ comb.'], ['consumo', 'Consumo no mês'], ['hist', 'Histórico'], ['desvio', 'Vs histórico'],
+  ['dias', 'Dias c/ uso'], ['uso', 'Uso no mês'], ['usoDia', 'Uso/dia'], ['esquec', 'Envios esquecidos'], ['suspeitas', 'Leituras a conferir']
+];
+function tabelaVeic(vs) {
+  const box = $('tVeic');
+  if (!vs.length) { box.innerHTML = '<div class="nada">Sem dados no mês.</div>'; return; }
+  const c = ordem.col, s = vs.slice().sort((a, b) => { const x = a[c] == null ? -1e12 : a[c], y = b[c] == null ? -1e12 : b[c]; return (typeof x === 'string' ? x.localeCompare(y) : x - y) * (ordem.desc ? -1 : 1); });
+  let h = '<table><thead><tr>' + COLV.map(x => '<th data-c="' + x[0] + '"' + (x[0] === c ? ' class="ord"' : '') + '>' + x[1] + '</th>').join('') + '</tr></thead><tbody>';
+  s.forEach(v => {
+    const un = v.medidor === 'h' ? ' h' : ' km';
+    let dv = '—';
+    if (v.desvio != null) dv = v.desvio / 100 > 0.2 ? '<span class="tag serio">⚠️ ' + nf(v.desvio) + '% pior</span>' : v.desvio > 0 ? nf(v.desvio) + '% pior' : v.desvio < 0 ? nf(-v.desvio) + '% melhor' : 'igual';
+    h += '<tr><td><b>' + esc(v.id) + '</b></td><td>' + nf(v.litros) + '</td><td>' + brl(v.valor) + '</td>' +
+      '<td>' + (v.consumo != null ? nf(v.consumo, 2) + ' ' + v.unid : '<span style="color:var(--tx3)">sem leituras</span>') + '</td>' +
+      '<td>' + (v.hist != null ? nf(v.hist, 2) + ' ' + v.unid : '—') + '</td><td>' + dv + '</td>' +
+      '<td>' + (v.dias || '—') + '</td><td>' + (v.uso ? nf(v.uso, v.medidor === 'h' ? 1 : 0) + un : '—') + '</td><td>' + (v.usoDia ? nf(v.usoDia, 1) + un : '—') + '</td>' +
+      '<td>' + (v.esquec ? '<span class="tag aviso">' + v.esquec + '</span>' : '0') + '</td><td>' + (v.suspeitas ? '<span class="tag aviso">' + v.suspeitas + '</span>' : '0') + '</td></tr>';
+  });
+  box.innerHTML = h + '</tbody></table>';
+  box.querySelectorAll('th').forEach(th => th.onclick = () => { const k = th.dataset.c; ordem = { col: k, desc: ordem.col === k ? !ordem.desc : k !== 'id' }; tabelaVeic(vs); });
+}
+function comboio(cb) {
+  const box = $('cComb');
+  if (!cb) { box.innerHTML = '<div class="nada">Sem dados do comboio.</div>'; return; }
+  const sd = cb.saldo || { litros: 0, custo: 0 };
+  box.innerHTML = '<div class="comb"><div' + (sd.litros < 0 ? ' class="neg"' : '') + '><span>Saldo diesel (sistema)</span><b>' + nf(sd.litros) + ' L</b></div>' +
+    '<div><span>Custo médio</span><b>' + (sd.custo ? brl(sd.custo, 2) : '—') + '</b></div>' +
+    '<div><span>Entradas no mês</span><b>' + nf(cb.entradasMes) + ' L</b></div><div><span>Distribuído no mês</span><b>' + nf(cb.saidasMes) + ' L</b></div></div>' +
+    (cb.conferir ? '<div class="nota">⚠️ ' + cb.conferir + ' lançamento(s) para conferir o totalizador.</div>' : '') +
+    (sd.litros < 0 ? '<div class="nota">Saldo negativo: falta o saldo inicial do tanque (medição) ou alguma entrada.</div>' : '');
+}
+
+/* ---------------- início ---------------- */
+$('versao').textContent = 'Migrar Soluções · ' + VERSAO;
+if (LS.get('pn_usu', '')) $('lUsu').value = LS.get('pn_usu', '');
+try { localStorage.setItem('migrar_modulo', 'painel'); } catch (e) {}
+telas(); carregar();
+if ('serviceWorker' in navigator && location.protocol.indexOf('http') === 0) navigator.serviceWorker.register('sw.js').catch(() => {});
+</script>
+</body>
+</html>
