@@ -98,7 +98,7 @@
 
   <div id="area" style="display:none">
     <div class="tanque" id="tanque"></div>
-    <div class="modo"><button type="button" id="mDist">🚜 DISTRIBUIR<br><small>para máquina</small></button><button type="button" id="mEnt">⛽ ENTRADA<br><small>compra no posto</small></button></div>
+    <div class="modo"><button type="button" id="mDist">🚜 DISTRIBUIR<br><small>para máquina</small></button><button type="button" id="mEnt">⛽ ENTRADA<br><small>compra (posto / SEPAM)</small></button></div>
 
     <!-- ===== DISTRIBUIÇÃO ===== -->
     <section id="secDist">
@@ -130,9 +130,9 @@
     <!-- ===== ENTRADA ===== -->
     <section id="secEnt" style="display:none">
       <div class="pedido sem" id="pedCard"><div class="rotp">Nº do pedido</div><b id="pedNum">—</b><small id="pedTxt"></small></div>
-      <div class="passo" id="e1"><h2><span class="num">1</span> Posto e combustível</h2>
-        <select id="posto"><option value="">Escolha o posto</option></select>
-        <input type="text" id="postoOutro" placeholder="Nome do posto (como está na nota)" style="display:none;margin-top:8px" autocomplete="off">
+      <div class="passo" id="e1"><h2><span class="num">1</span> Fornecedor e produto</h2>
+        <select id="posto"><option value="">Escolha o fornecedor</option></select>
+        <input type="text" id="postoOutro" placeholder="Nome do fornecedor (como está na nota)" style="display:none;margin-top:8px" autocomplete="off">
         <div class="rot">Combustível</div>
         <div class="opc" id="eComb"></div></div>
       <div class="passo" id="e2"><h2><span class="num">2</span> Dados da notinha</h2>
@@ -164,7 +164,7 @@
 <script>
 const SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbyKQmd-Ljy8RWci2Cp4vw-U2TDwyIha-HFq5Ax9_nouhrBW_L8EoV9VctYPqfemmaEK/exec';
 const CODIGO = () => 'MIGRAR-2026';
-const VERSAO = 'Comboio v1.2';
+const VERSAO = 'Comboio v1.3';
 const $ = id => document.getElementById(id);
 const LS = { get(k, d) { try { const v = localStorage.getItem(k); return v === null ? d : v; } catch (e) { return d; } },
              set(k, v) { try { localStorage.setItem(k, v); } catch (e) {} } };
@@ -257,6 +257,12 @@ function montarMaquinas() {
     bt.onclick = () => {
       d.veic = v.id;
       const ops = JSON.parse(LS.get('cb_op_maq', '{}')); if (ops[v.id] && !$('opMaq').value) $('opMaq').value = ops[v.id];
+      if (v.id === (lista.veiculoComboio || 'CCB 01')) {   // tanque do próprio comboio: operador = quem está lançando
+        const m = $('opMaq'), eu_ = eu();
+        if (eu_ && ![...m.options].some(o => o.value === eu_)) { const op = document.createElement('option'); op.value = eu_; op.textContent = eu_; m.appendChild(op); }
+        if (eu_) m.value = eu_;
+        if (d.comb !== 'Diesel' && (lista.combustiveis || []).indexOf('Diesel') >= 0) { d.comb = 'Diesel'; const cb = () => { $('tIni').dataset.auto = '1'; $('tIni').value = ''; prepTot(); atualizarDist(); }; montarComb($('dComb'), d, cb); cb(); }
+      }
       montarMaquinas(); atualizarDist();
     };
     box.appendChild(bt);
@@ -350,7 +356,7 @@ function montarPostos() {
   const p = $('posto'), atual = p.value || LS.get('cb_posto', '');
   p.length = 1;
   (lista.postos || []).forEach(n => { const op = document.createElement('option'); op.value = n; op.textContent = n; p.appendChild(op); });
-  const o = document.createElement('option'); o.value = '__outro'; o.textContent = 'Outro posto…'; p.appendChild(o);
+  const o = document.createElement('option'); o.value = '__outro'; o.textContent = 'Outro fornecedor…'; p.appendChild(o);
   if (atual && ((lista.postos || []).indexOf(atual) >= 0 || atual === '__outro')) p.value = atual;
   $('postoOutro').style.display = p.value === '__outro' ? '' : 'none';
 }
@@ -367,7 +373,7 @@ function atualizarEnt() {
   const ok = { e1: !!postoAtual() && !!e.comb, e2: !!$('eDh').value && lit > 0 && val > 0 && precoOk && (!!LS.get('abast_pedido', '') || !!$('nota').value.trim()), e3: !!e.foto };
   Object.keys(ok).forEach(k => $(k).classList.toggle('ok', ok[k]));
   const falta = [];
-  if (!ok.e1) falta.push('posto'); if (!ok.e2) falta.push('dados da nota'); if (!ok.e3) falta.push('foto da nota');
+  if (!ok.e1) falta.push('fornecedor'); if (!ok.e2) falta.push('dados da nota'); if (!ok.e3) falta.push('foto da nota');
   $('envEnt').disabled = falta.length > 0 || !eu();
   $('faltaEnt').textContent = falta.length ? 'Falta: ' + falta.join(', ') + '.' : '';
 }
