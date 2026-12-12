@@ -164,11 +164,11 @@
 <script>
 const SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbyKQmd-Ljy8RWci2Cp4vw-U2TDwyIha-HFq5Ax9_nouhrBW_L8EoV9VctYPqfemmaEK/exec';
 const CODIGO = () => 'MIGRAR-2026';
-const VERSAO = 'Comboio v1.1';
+const VERSAO = 'Comboio v1.2';
 const $ = id => document.getElementById(id);
 const LS = { get(k, d) { try { const v = localStorage.getItem(k); return v === null ? d : v; } catch (e) { return d; } },
              set(k, v) { try { localStorage.setItem(k, v); } catch (e) {} } };
-const FAIXA = { 'Diesel': [3, 12], 'Arla 32': [1, 10] };
+const FAIXA = { 'Diesel': [3, 12], 'Arla 32': [1, 10], 'Óleo hidráulico': [8, 90], 'Óleo de motor': [10, 120] };
 const chave = s => String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\s+/g, ' ').trim();
 
 let lista = JSON.parse(LS.get('cb_lista', 'null')) || { comboio: [], combustiveis: ['Diesel', 'Arla 32'], comTotalizador: ['Diesel'], maquinas: [], operadores: [], postos: [], saldo: {}, totalizador: {}, ultimos: [] };
