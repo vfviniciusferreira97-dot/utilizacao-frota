@@ -65,7 +65,7 @@
 <header><img src="logo-migrar.png" alt="Migrar Soluções"><small id="rede"></small></header>
 <div class="faixa"></div>
 <main>
-  <nav class="modulos" id="modulos"><a href="./?m=frota" data-mod="frota">🚜 Máquina</a><a class="ativo" href="abast.html" data-mod="abast">⛽ Abastecer</a><a href="comboio.html" data-mod="comboio" id="navCb">🛢️ Comboio</a><a href="rh.html" data-mod="rh" id="navRh" style="display:none">👷 Equipe</a></nav>
+  <nav class="modulos" id="modulos"><a href="./?m=frota" data-mod="frota">🚜 Máquina</a><a class="ativo" href="abast.html" data-mod="abast">⛽ Abastecer</a><a href="comboio.html" data-mod="comboio" id="navCb">🛢️ Comboio</a><a href="rh.html" data-mod="rh" id="navRh" style="display:none">👷 Equipe</a><a href="painel.html" data-mod="painel" id="navPn" style="display:none">📊 Painel</a></nav>
   <div class="titulo">Abastecimento no posto</div>
   <div id="fila"></div>
   <div class="pedido sem" id="pedCard"><div class="rotp">Nº do pedido</div><b id="pedNum">—</b><small id="pedTxt">Escolha o seu nome (com sinal) para receber o número.</small></div>
@@ -331,7 +331,7 @@ function painelFila(resto) {
 function mostrar(ic, tit, txt) { $('avIcone').textContent = ic; $('avTit').textContent = tit; $('avTxt').textContent = txt; $('avTxt').style.whiteSpace = 'pre-line'; $('aviso').style.display = 'flex'; }
 $('avOk').onclick = () => { $('aviso').style.display = 'none'; };
 
-function navComboio() { try { const k = s => String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\s+/g, ' ').trim(); const ops = JSON.parse(localStorage.getItem('comboio_ops') || '[]'), n = k(localStorage.getItem('uso_oper')); const el = document.getElementById('navCb'); if (el) el.style.display = ''; /* aba sempre visível: o acesso é controlado pelo PIN dentro dela */ } catch (e) {} }
+function navComboio() { try { const k = s => String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\s+/g, ' ').trim(); const ops = JSON.parse(localStorage.getItem('comboio_ops') || '[]'), n = k(localStorage.getItem('uso_oper')); const el = document.getElementById('navCb'); if (el) el.style.display = ''; /* aba sempre visível: o acesso é controlado pelo PIN dentro dela */ const pn = document.getElementById('navPn'); if (pn && localStorage.getItem('pn_token')) pn.style.display = ''; } catch (e) {} }
 /* ---------- listas: baixa com sinal, guarda no aparelho ---------- */
 async function carregarLista() {
   if (!navigator.onLine) return;
