@@ -46,7 +46,7 @@
   .kpis { display:grid; grid-template-columns:repeat(auto-fill,minmax(170px,1fr)); gap:10px; margin-bottom:14px; }
   .kpi { background:#fff; border:1px solid var(--borda); border-radius:14px; padding:12px 14px; }
   .kpi span { display:block; font-size:12px; font-weight:700; color:var(--tx2); text-transform:uppercase; letter-spacing:.03em; }
-  .kpi b { display:block; font-size:26px; margin:4px 0 2px; font-variant-numeric:tabular-nums; }
+  .kpi b { display:block; font-size:24px; margin:4px 0 2px; font-variant-numeric:tabular-nums; white-space:nowrap; letter-spacing:-.01em; }
   .kpi small { font-size:12px; color:var(--tx3); }
   .kpi small i { font-style:normal; font-weight:700; }
   .grade2 { display:grid; grid-template-columns:1fr; gap:14px; }
@@ -91,6 +91,22 @@
   .comb span { display:block; font-size:12px; font-weight:700; color:var(--tx2); text-transform:uppercase; }
   .comb b { font-size:22px; font-variant-numeric:tabular-nums; }
   .comb .neg b { color:var(--serio); }
+  .subabas { display:flex; gap:6px; overflow-x:auto; padding-bottom:4px; margin-bottom:12px; -webkit-overflow-scrolling:touch; }
+  .subabas button { flex:none; padding:8px 12px; font-size:14px; font-weight:700; border-radius:999px; border:1.5px solid var(--borda); background:#fff; color:#111; cursor:pointer; }
+  .subabas button.sel { background:var(--serie); border-color:var(--serie); color:#fff; }
+  .barra2 { display:flex; flex-wrap:wrap; gap:10px; align-items:center; margin:0 2px 12px; font-size:14px; }
+  .barra2 select { font-size:15px; padding:7px 8px; border-radius:9px; border:2px solid var(--borda); margin-left:6px; }
+  .graf .barN { fill:var(--serio); }
+  .graf .proj { opacity:.45; }
+  td.neg, .vl.neg { color:var(--serio); }
+  td.pj, th.pj { color:#999; font-style:italic; }
+  td.cs, th.cs, tr.cs td { background:#eef6f0 !important; }
+  table.dre tr.grp td, table.comp tr.grp td, tr.grp td { font-weight:700; background:#fafbfa; cursor:pointer; }
+  table tr.res td { font-weight:800; border-top:2px solid #ccc; }
+  table tr.lin td:first-child { padding-left:22px; color:#333; }
+  .bom { color:var(--bom); font-weight:700; } .ruim { color:var(--serio); font-weight:700; } .nd { color:#bbb; }
+  table.comp small { color:var(--tx3); font-size:11px; }
+  .leg label { cursor:pointer; }
   .carreg { text-align:center; padding:40px 10px; color:var(--tx3); }
   .nota { font-size:12px; color:var(--tx3); margin-top:8px; }
   #vazioCtrl { text-align:center; padding:30px 14px; }
@@ -131,7 +147,7 @@
     </section>
 
     <section id="secCtrl" style="display:none">
-      <div class="card" id="vazioCtrl">Carregando…</div>
+      <div id="ctrlCorpo"><div class="carreg">Carregando a controladoria…</div></div>
     </section>
   </div>
   <div class="peq" id="versao"></div>
@@ -140,7 +156,7 @@
 
 <script>
 const SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbyKQmd-Ljy8RWci2Cp4vw-U2TDwyIha-HFq5Ax9_nouhrBW_L8EoV9VctYPqfemmaEK/exec';
-const VERSAO = 'Painel v1.0';
+const VERSAO = 'Painel v1.1';
 const $ = id => document.getElementById(id);
 const LS = { get(k, d) { try { const v = localStorage.getItem(k); return v === null ? d : v; } catch (e) { return d; } },
              set(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }, del(k) { try { localStorage.removeItem(k); } catch (e) {} } };
@@ -148,7 +164,7 @@ if (!LS.get('abast_ap', '')) LS.set('abast_ap', 'D' + Date.now().toString(36) + 
 const MESES = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
 const nomeMes = m => MESES[+m.slice(5, 7) - 1] + '/' + m.slice(0, 4);
 const nf = (n, c) => Number(n || 0).toLocaleString('pt-BR', { minimumFractionDigits: c || 0, maximumFractionDigits: c || 0 });
-const brl = (n, c) => 'R$ ' + nf(n, c == null ? 0 : c);
+const brl = (n, c) => n == null || isNaN(n) ? '—' : (n < 0 ? '−R$ ' : 'R$ ') + nf(Math.abs(n), c == null ? 0 : c);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
 let sess = { token: LS.get('pn_token', ''), nome: LS.get('pn_nome', ''), perfis: JSON.parse(LS.get('pn_perfis', '{}')) };
@@ -207,7 +223,7 @@ $('sair').onclick = async () => { const t = sess.token; encerrar(); try { await 
 async function carregar(forcar) {
   if (!sess.token) return;
   if (aba === 'frota') return carregarFrota(forcar);
-  return carregarCtrl();
+  return carregarCtrl(forcar);
 }
 async function carregarFrota(forcar) {
   const k = mesSel || 'atual';
@@ -222,18 +238,8 @@ async function carregarFrota(forcar) {
     desenharFrota(j.frota);
   } catch (e) { $('frotaCorpo').innerHTML = '<div class="card carreg">⚠️ ' + esc(navigator.onLine ? e.message : 'Sem internet. O painel precisa de sinal.') + '</div>'; }
 }
-async function carregarCtrl() {
-  $('vazioCtrl').textContent = 'Carregando…';
-  try {
-    const j = await api({ acao: 'controladoria' });
-    if (!j.ok) throw new Error(j.msg);
-    const c = j.controladoria || {};
-    $('vazioCtrl').innerHTML = '<h2>Controladoria</h2><p>' + esc(c.msg || '') + '</p><div class="nota">DRE, fluxo de caixa, endividamento e resultado por equipe, publicados a partir da CONTROLADORIA_FINANCEIRA.</div>';
-    $('gerado').textContent = '';
-  } catch (e) { $('vazioCtrl').textContent = '⚠️ ' + e.message; }
-}
 $('mes').onchange = () => { mesSel = $('mes').value; carregarFrota(); };
-$('atualizar').onclick = () => { dadosFrota = {}; carregar(true); };
+$('atualizar').onclick = () => { dadosFrota = {}; ctrl = null; carregar(true); };
 
 /* ---------------- desenho: frota ---------------- */
 function delta(a, b, menorMelhor) {
@@ -283,10 +289,10 @@ function desenharFrota(f) {
   comboio(f.comboio);
   barrasSimples($('gMan'), (f.manutencao.categorias || []).map(c => ({ nm: c.cat, v: c.valor })), v => brl(v), 'Nenhuma notinha de manutenção ou peças no mês.');
 }
-function kpiH(t, v, s) { return '<div class="kpi"><span>' + esc(t) + '</span><b>' + v + '</b>' + s + '</div>'; }
+function kpiH(t, v, s, neg) { return '<div class="kpi"><span>' + esc(t) + '</span><b' + (neg ? ' style="color:var(--serio)"' : '') + '>' + v + '</b>' + s + '</div>'; }
 
 function graficoDia(serie) {
-  const box = $('gDia'), W = 560, H = 200, pl = 46, pb = 22, pt = 8, pr = 4;
+  const box = $('gDia'), W = Math.max(320, box.clientWidth || 560), H = 200, pl = 46, pb = 22, pt = 8, pr = 4;
   const max = Math.max(1, ...serie.map(s => s.valor));
   const passo = escalaPasso(max), topo = Math.ceil(max / passo) * passo;
   const n = serie.length, bw = (W - pl - pr) / n, y = v => pt + (H - pt - pb) * (1 - v / topo);
@@ -363,6 +369,232 @@ function comboio(cb) {
     '<div><span>Entradas no mês</span><b>' + nf(cb.entradasMes) + ' L</b></div><div><span>Distribuído no mês</span><b>' + nf(cb.saidasMes) + ' L</b></div></div>' +
     (cb.conferir ? '<div class="nota">⚠️ ' + cb.conferir + ' lançamento(s) para conferir o totalizador.</div>' : '') +
     (sd.litros < 0 ? '<div class="nota">Saldo negativo: falta o saldo inicial do tanque (medição) ou alguma entrada.</div>' : '');
+}
+
+/* ================= CONTROLADORIA ================= */
+let ctrl = null, ctrlSub = LS.get('pn_csub', 'resumo'), ctrlMes = '', dreAberto = {}, compFiltro = LS.get('pn_cfil', 'mudou');
+const SUBS = [['resumo', 'Resumo'], ['dre', 'DRE'], ['comp', 'Comparativo de custos'], ['fluxo', 'Fluxo projetado'], ['divida', 'Endividamento'], ['equipes', 'Equipes'], ['forn', 'Fornecedores a segurar'], ['reducao', 'Redução de custos']];
+const pct = (v, c) => v == null ? '—' : nf(v * 100, c == null ? 1 : c) + '%';
+const mesNum = (ano, m) => ano + '-' + String(m).padStart(2, '0');
+async function carregarCtrl(forcar) {
+  if (ctrl && !forcar) return desenharCtrl();
+  $('ctrlCorpo').innerHTML = '<div class="carreg">Carregando a controladoria…</div>';
+  try {
+    const j = await api({ acao: 'controladoria', mes: ctrlMes });
+    if (!j.ok) throw new Error(j.msg);
+    ctrl = j.controladoria || {};
+    desenharCtrl();
+  } catch (e) { $('ctrlCorpo').innerHTML = '<div class="card carreg">⚠️ ' + esc(navigator.onLine ? e.message : 'Sem internet. O painel precisa de sinal.') + '</div>'; }
+}
+function desenharCtrl() {
+  const c = ctrl;
+  if (!c || c.vazio) { $('gerado').textContent = ''; $('ctrlCorpo').innerHTML = '<div class="card" style="text-align:center;padding:30px 14px"><h2>Controladoria</h2><p>' + esc((c && c.msg) || '') + '</p><div class="nota">Na área de trabalho do computador: “Publicar no painel”. Ele lê a CONTROLADORIA_FINANCEIRA e envia os números.</div></div>'; return; }
+  const d = c.dados || {}, dre = d.dre;
+  $('gerado').textContent = 'Publicado ' + c.publicadoEm + (c.por ? ' por ' + c.por.split(' ')[0] : '');
+  if (!ctrlMes && dre) ctrlMes = mesNum(dre.ano, dre.fechado || 1);
+  let h = '<div class="subabas">' + SUBS.map(s => '<button data-s="' + s[0] + '"' + (s[0] === ctrlSub ? ' class="sel"' : '') + '>' + s[1] + '</button>').join('') + '</div>';
+  if (c.avisos && c.avisos.length) h += '<div class="card" style="border-color:#f0b46c;background:#fff8ee"><b>Avisos da publicação:</b> ' + esc(c.avisos.join(' ')) + '</div>';
+  if (dre && ['resumo', 'dre', 'comp'].indexOf(ctrlSub) >= 0) {
+    h += '<div class="barra2"><label>Competência <select id="cMes">';
+    for (let m = 1; m <= 12; m++) { const k = mesNum(dre.ano, m); h += '<option value="' + k + '"' + (k === ctrlMes ? ' selected' : '') + '>' + nomeMes(k) + (m > dre.fechado ? ' (projetado)' : '') + '</option>'; }
+    h += '</select></label><span class="nota">DRE ' + dre.ano + ' fechado até ' + (dre.fechado ? nomeMes(mesNum(dre.ano, dre.fechado)) : '—') + ' · cenário ' + esc(dre.cenario || '') + '</span></div>';
+  }
+  h += '<div id="cSub"></div>';
+  $('ctrlCorpo').innerHTML = h;
+  $('ctrlCorpo').querySelectorAll('.subabas button').forEach(b => b.onclick = () => { ctrlSub = b.dataset.s; LS.set('pn_csub', ctrlSub); desenharCtrl(); });
+  if ($('cMes')) $('cMes').onchange = async () => { ctrlMes = $('cMes').value; if (ctrlSub === 'comp') { await carregarCtrl(true); } else desenharCtrl(); };
+  const box = $('cSub');
+  try {
+    ({ resumo: cResumo, dre: cDre, comp: cComp, fluxo: cFluxo, divida: cDivida, equipes: cEquipes, forn: cForn, reducao: cReducao }[ctrlSub] || cResumo)(box, d, c);
+  } catch (e) { box.innerHTML = '<div class="card">⚠️ Não consegui montar esta parte: ' + esc(e.message) + '</div>'; }
+}
+function linhaDre(dre, re) { return dre ? dre.linhas.find(l => re.test(l.chave)) : null; }
+function valMes(l, k) { if (!l) return null; const m = +k.slice(5, 7); return l.meses[m - 1]; }
+function cResumo(box, d, c) {
+  const dre = d.dre, k = ctrlMes, m = +k.slice(5, 7), proj = dre && m > dre.fechado;
+  const rb = linhaDre(dre, /^\(\+\) receitas brutas/), rl = linhaDre(dre, /^\(=\) receitas liquidas/), cu = linhaDre(dre, /^\(-\) ?custos/),
+        mg = linhaDre(dre, /^\(=\) mar[dg]em/), eb = linhaDre(dre, /^\(=\) ebit/), ll = linhaDre(dre, /^\(=\) lucro liquido/);
+  const vRb = valMes(rb, k), vEb = valMes(eb, k), vMg = valMes(mg, k);
+  const acum = ll && dre ? ll.meses.slice(0, dre.fechado).reduce((s, x) => s + (x || 0), 0) : null;
+  const ant = mesNum(dre.ano, Math.max(1, m - 1));
+  const r = d.resumo || {}, cd = r.cards || {}, fx = d.fluxo || {}, fr = (fx.resumo || {}), fo = d.fornecedores || {};
+  const fm = (fx.meses || []).find(x => x.mes === (fr.mesAtual || '')) || null;
+  let h = '<div class="kpis">';
+  h += kpiH('Receita bruta' + (proj ? ' (proj.)' : ''), brl(vRb), m > 1 ? delta(vRb, valMes(rb, ant), false) : '<small>&nbsp;</small>');
+  h += kpiH('Custos' + (proj ? ' (proj.)' : ''), brl(valMes(cu, k)), m > 1 ? delta(valMes(cu, k), valMes(cu, ant), true) : '<small>&nbsp;</small>');
+  h += kpiH('Margem de lucro', brl(vMg), '<small>' + (vRb ? pct(vMg / vRb) + ' da receita bruta' : '') + '</small>', vMg < 0);
+  h += kpiH('EBIT', brl(vEb), '<small>' + (vRb ? pct(vEb / vRb) + ' da receita bruta' : '') + '</small>', vEb < 0);
+  h += kpiH('Lucro líquido no ano', brl(acum), '<small>jan a ' + (dre.fechado ? nomeMes(mesNum(dre.ano, dre.fechado)) : '—') + ' (fechados)</small>', acum < 0);
+  h += kpiH('Caixa em conta', brl(fr.saldoConta != null ? fr.saldoConta : cd.caixa), '<small>fluxo projetado</small>');
+  h += kpiH('Saldo projetado ' + (fm ? nomeMes(fm.mes) : ''), brl(fm ? fm.saldoProj : null), '<small>fim do mês</small>', fm && fm.saldoProj < 0);
+  h += kpiH('Menor saldo projetado', brl(fr.menorSaldo), '<small>próximos meses</small>', fr.menorSaldo < 0);
+  h += kpiH('Vencidos em aberto', brl(cd.vencidos), '<small>contas a pagar</small>', cd.vencidos > 0);
+  h += kpiH('A segurar (fornecedores)', brl(fo.total ? fo.total.segurar : null), '<small>até ' + (fo.corte ? fo.corte.split('-').reverse().join('/') : '—') + '</small>');
+  h += kpiH('Saldo devedor', brl(cd.saldoDevedor != null ? cd.saldoDevedor : (d.divida || {}).saldoAtual), '<small>endividamento total</small>');
+  h += '</div>';
+  if (r.pontos && r.pontos.length) h += '<div class="card"><h2>Pontos de atenção' + (r.diagnostico ? ' — ' + esc(r.diagnostico) : '') + '</h2>' + r.pontos.map(p => '<div class="al aviso"><span class="ic">!</span><div>' + esc(p.replace(/^\d+\.\s*/, '')) + '</div></div>').join('') + '<div class="nota">Do RESUMO_DIRETORIA (competência ' + (r.competencia ? nomeMes(r.competencia) : '—') + ').</div></div>';
+  h += '<div class="card"><h2>EBIT por mês — ' + dre.ano + '</h2><div class="sub">Barras claras = meses projetados (ainda não fechados).</div><div class="graf" id="gEbit"></div></div>';
+  box.innerHTML = h;
+  barrasMes($('gEbit'), eb ? eb.meses.map((v, i) => ({ k: mesNum(dre.ano, i + 1), v: v, proj: i + 1 > dre.fechado, extra: rb ? 'Receita ' + brl(rb.meses[i]) : '' })) : []);
+}
+function kpiHneg(neg) { return neg ? ' style="color:var(--serio)"' : ''; }
+function barrasMes(box, itens) {
+  if (!box) return;
+  if (!itens.length) { box.innerHTML = '<div class="nada">Sem dados.</div>'; return; }
+  const W = Math.max(320, box.clientWidth || 560), H = 230, pl = 54, pb = 22, pt = 10, pr = 4;
+  const max = Math.max(1, ...itens.map(i => Math.abs(i.v || 0)));
+  const temNeg = itens.some(i => (i.v || 0) < 0), temPos = itens.some(i => (i.v || 0) > 0);
+  const passo = escalaPasso(max), topo = temPos ? Math.ceil(Math.max(0, ...itens.map(i => i.v || 0)) / passo) * passo || passo : 0, fundo = temNeg ? Math.floor(Math.min(0, ...itens.map(i => i.v || 0)) / passo) * passo : 0;
+  const y = v => pt + (H - pt - pb) * (topo - v) / ((topo - fundo) || 1), bw = (W - pl - pr) / itens.length;
+  let s = '<svg viewBox="0 0 ' + W + ' ' + H + '" role="img">';
+  for (let v = fundo; v <= topo + 0.1; v += passo) s += '<line class="g" x1="' + pl + '" x2="' + (W - pr) + '" y1="' + y(v) + '" y2="' + y(v) + '"/><text x="' + (pl - 6) + '" y="' + (y(v) + 4) + '" text-anchor="end">' + curtoS(v) + '</text>';
+  itens.forEach((it, i) => {
+    const x = pl + i * bw, v = it.v || 0, y0 = y(0), y1 = y(v);
+    s += '<g data-t="' + esc(it.tip || (nomeMes(it.k) + (it.proj ? ' (projetado)' : '') + '\n' + brl(it.v) + (it.extra ? '\n' + it.extra : ''))) + '"><rect class="hit" x="' + x + '" y="' + pt + '" width="' + bw + '" height="' + (H - pt - pb) + '"/>';
+    if (v) s += '<path class="' + (v < 0 ? 'barN' : 'bar') + (it.proj ? ' proj' : '') + '" d="' + barPathV(x + bw * 0.18, y0, bw * 0.64, y1 - y0) + '"/>';
+    s += '</g><text x="' + (x + bw / 2) + '" y="' + (H - 6) + '" text-anchor="middle">' + (it.rot || MESES[+it.k.slice(5, 7) - 1]) + '</text>';
+  });
+  s += '<line class="base" x1="' + pl + '" x2="' + (W - pr) + '" y1="' + y(0) + '" y2="' + y(0) + '"/></svg>';
+  box.innerHTML = s; dicas(box);
+}
+function barPathV(x, y0, w, dh) {   // barra a partir da linha zero, ponta arredondada no fim
+  const hgt = Math.abs(dh), r = Math.min(4, w / 2, hgt), up = dh < 0, yE = y0 + dh;
+  if (!hgt) return '';
+  return up ? 'M' + x + ',' + y0 + 'V' + (yE + r) + 'Q' + x + ',' + yE + ' ' + (x + r) + ',' + yE + 'H' + (x + w - r) + 'Q' + (x + w) + ',' + yE + ' ' + (x + w) + ',' + (yE + r) + 'V' + y0 + 'Z'
+            : 'M' + x + ',' + y0 + 'V' + (yE - r) + 'Q' + x + ',' + yE + ' ' + (x + r) + ',' + yE + 'H' + (x + w - r) + 'Q' + (x + w) + ',' + yE + ' ' + (x + w) + ',' + (yE - r) + 'V' + y0 + 'Z';
+}
+function curtoS(v) { const a = Math.abs(v); return (v < 0 ? '−' : '') + (a >= 1e6 ? nf(a / 1e6, 1) + ' mi' : a >= 1000 ? nf(a / 1000, 0) + ' mil' : nf(a)); }
+function cDre(box, d) {
+  const dre = d.dre; if (!dre) { box.innerHTML = '<div class="card nada">DRE não publicado.</div>'; return; }
+  const selM = +ctrlMes.slice(5, 7);
+  let h = '<div class="card"><h2>DRE gerencial ' + dre.ano + '</h2><div class="sub">Toque num grupo (−) para abrir as linhas. Colunas em cinza = meses projetados. Coluna destacada = competência escolhida.</div><div class="tab"><table class="dre"><thead><tr><th>Linha</th>';
+  for (let m = 1; m <= 12; m++) h += '<th class="' + (m > dre.fechado ? 'pj' : '') + (m === selM ? ' cs' : '') + '">' + MESES[m - 1] + '</th>';
+  h += '<th>Total</th></tr></thead><tbody>';
+  let grupo = '';
+  dre.linhas.forEach(l => {
+    if (l.tipo !== 'linha') grupo = l.chave;
+    const aberto = !!dreAberto[grupo];
+    if (l.tipo === 'linha' && !aberto) return;
+    if (l.tipo === 'linha' && l.meses.every(v => !v) && !l.total) return;
+    const cls = l.tipo === 'resultado' ? 'res' : l.tipo === 'grupo' ? 'grp' : 'lin';
+    h += '<tr class="' + cls + '"' + (l.tipo === 'grupo' ? ' data-g="' + esc(l.chave) + '"' : '') + '><td>' + (l.tipo === 'grupo' ? (aberto ? '▾ ' : '▸ ') : '') + esc(l.rot) + '</td>';
+    l.meses.forEach((v, i) => { h += '<td class="' + (i + 1 > dre.fechado ? 'pj' : '') + (i + 1 === selM ? ' cs' : '') + (v < 0 ? ' neg' : '') + '">' + (v == null ? '' : nf(v)) + '</td>'; });
+    h += '<td' + (l.total < 0 ? ' class="neg"' : '') + '>' + (l.total == null ? '' : nf(l.total)) + '</td></tr>';
+  });
+  h += '</tbody></table></div></div>';
+  box.innerHTML = h;
+  box.querySelectorAll('tr.grp').forEach(tr => tr.onclick = () => { const g = tr.dataset.g; dreAberto[g] = !dreAberto[g]; cDre(box, d); });
+}
+function receitaOuResultado(l) { return l.tipo === 'resultado' || /receita/.test(l.chave) || /receita/i.test(l.grupo || ''); }
+function cComp(box, d, c) {
+  const cp = c.comparativo;
+  if (!cp) { box.innerHTML = '<div class="card nada">Ainda sem meses fechados no histórico.</div>'; return; }
+  const corV = (l, v) => v == null || Math.abs(v) < 0.005 ? '' : ((receitaOuResultado(l) ? v > 0 : v < 0) ? 'bom' : 'ruim');
+  const fv = (l, v, dif) => v == null ? '<span class="nd">—</span>' : '<span class="' + corV(l, v) + '">' + (v > 0 ? '+' : '') + nf(v * 100, 1) + '%</span><small> ' + (dif > 0 ? '+' : '') + nf(dif) + '</small>';
+  let h = '<div class="card"><h2>Comparativo de custos — ' + nomeMes(cp.mes) + '</h2>';
+  h += '<div class="sub">Mês escolhido × mês anterior (' + nomeMes(cp.anterior) + ') × mesmo mês do ano anterior (' + nomeMes(cp.anoAnterior) + '). Verde = melhorou (custo caiu ou receita/resultado subiu); vermelho = piorou. Só meses fechados entram no histórico.' +
+       (cp.temAnoAnterior ? '' : ' <b>O ano anterior começa a aparecer em ' + nomeMes(ctrlMesAnt(cp.meses[0], -12)) + '</b>, quando o histórico tiver 12 meses.') + '</div>';
+  if (cp.mes !== ctrlMes) h += '<div class="nota" style="margin-bottom:8px">' + nomeMes(ctrlMes) + ' ainda não está fechado: mostrando ' + nomeMes(cp.mes) + ', o último fechado.</div>';
+  h += '<div class="leg"><label><input type="radio" name="cf" value="mudou"' + (compFiltro === 'mudou' ? ' checked' : '') + '> Só o que mudou mais de 10%</label><label><input type="radio" name="cf" value="grupos"' + (compFiltro === 'grupos' ? ' checked' : '') + '> Só totais</label><label><input type="radio" name="cf" value="tudo"' + (compFiltro === 'tudo' ? ' checked' : '') + '> Tudo</label></div>';
+  h += '<div class="tab"><table class="comp"><thead><tr><th>Linha</th><th>' + nomeMes(cp.mes) + '</th><th>' + nomeMes(cp.anterior) + '</th><th>vs anterior</th><th>' + nomeMes(cp.anoAnterior) + '</th><th>vs ano anterior</th></tr></thead><tbody>';
+  cp.linhas.forEach(l => {
+    if (compFiltro === 'grupos' && l.tipo === 'linha') return;
+    if (compFiltro === 'mudou' && l.tipo === 'linha' && !((l.varAnt != null && Math.abs(l.varAnt) > 0.1) || (l.varAno != null && Math.abs(l.varAno) > 0.1))) return;
+    if (l.tipo === 'linha' && !l.atual && !l.anterior && !l.anoAnterior) return;
+    h += '<tr class="' + (l.tipo === 'resultado' ? 'res' : l.tipo === 'grupo' ? 'grp' : 'lin') + '"><td>' + esc(l.rot) + '</td><td>' + nf(l.atual) + '</td><td>' + (l.anterior == null ? '<span class="nd">—</span>' : nf(l.anterior)) + '</td><td>' + fv(l, l.varAnt, l.difAnt) + '</td><td>' + (l.anoAnterior == null ? '<span class="nd">—</span>' : nf(l.anoAnterior)) + '</td><td>' + fv(l, l.varAno, l.difAno) + '</td></tr>';
+  });
+  h += '</tbody></table></div></div>';
+  box.innerHTML = h;
+  box.querySelectorAll('input[name=cf]').forEach(r => r.onchange = () => { compFiltro = r.value; LS.set('pn_cfil', compFiltro); cComp(box, d, c); });
+}
+function ctrlMesAnt(m, n) { const dt = new Date(Date.UTC(+m.slice(0, 4), +m.slice(5, 7) - 1 - n, 1)); return dt.toISOString().slice(0, 7); }
+function cFluxo(box, d) {
+  const f = d.fluxo; if (!f) { box.innerHTML = '<div class="card nada">Fluxo não publicado.</div>'; return; }
+  const r = f.resumo || {}, hoje = r.mesAtual || '';
+  const ms = f.meses.filter(m => m.mes >= ctrlMesAnt(hoje || f.meses[f.meses.length - 1].mes, 3));
+  let h = '<div class="kpis">' + kpiH('Saldo em conta', brl(r.saldoConta), '<small>hoje</small>') + kpiH('Menor saldo projetado', brl(r.menorSaldo), '<small>próximos meses</small>', r.menorSaldo < 0) + '</div>';
+  h += '<div class="card"><h2>Saldo projetado no fim de cada mês</h2><div class="graf" id="gFx"></div></div>';
+  h += '<div class="card"><h2>Fluxo de caixa projetado</h2><div class="tab"><table><thead><tr><th>Mês</th><th>Saldo inicial</th><th>Entradas</th><th>Saídas</th><th>Em aberto / vencidas</th><th>A segurar</th><th>Saldo projetado</th></tr></thead><tbody>';
+  ms.forEach(m => { h += '<tr' + (m.mes === hoje ? ' class="cs"' : '') + '><td>' + nomeMes(m.mes) + (m.mes > hoje ? ' <small>(proj.)</small>' : '') + '</td><td>' + nf(m.saldoIni) + '</td><td>' + nf(m.entradas) + '</td><td>' + nf(m.saidas) + '</td><td>' + nf(m.abertoVencido) + '</td><td>' + nf(m.segurar) + '</td><td class="' + (m.saldoProj < 0 ? 'neg' : '') + '"><b>' + nf(m.saldoProj) + '</b></td></tr>'; });
+  h += '</tbody></table></div><div class="nota">Meses anteriores mostram o realizado; o mês atual e os seguintes, a projeção da aba FLUXO_PROJETADO.</div></div>';
+  box.innerHTML = h;
+  barrasMes($('gFx'), ms.map(m => ({ k: m.mes, v: m.saldoProj, proj: m.mes > hoje, rot: MESES[+m.mes.slice(5, 7) - 1] + '/' + m.mes.slice(2, 4), extra: 'Entradas ' + brl(m.entradas) + '\nSaídas ' + brl(m.saidas) })));
+}
+function cDivida(box, d) {
+  const dv = d.divida, r = (d.resumo || {});
+  if (!dv) { box.innerHTML = '<div class="card nada">Endividamento não publicado.</div>'; return; }
+  const iA = Math.max(0, dv.meses.indexOf((d.fluxo && d.fluxo.resumo && d.fluxo.resumo.mesAtual) || '')), i12 = Math.min(dv.meses.length - 1, iA + 12);
+  const pag = dv.pagamento ? dv.pagamento[iA] : null, q12 = dv.saldo ? dv.saldo[iA] - dv.saldo[i12] : null;
+  let h = '<div class="kpis">' + kpiH('Saldo devedor', brl((r.cards || {}).saldoDevedor != null ? r.cards.saldoDevedor : dv.saldoAtual), '<small>posição atual</small>') +
+    kpiH('Pagamento previsto ' + nomeMes(dv.meses[iA]), brl(pag), '<small>parcelas do mês</small>') +
+    kpiH('Sem plano de pagamento', brl(dv.semPlano ? dv.semPlano[iA] : null), '<small>parado até negociar</small>', true) +
+    kpiH('Redução em 12 meses', brl(q12), '<small>até ' + nomeMes(dv.meses[i12]) + '</small>') + '</div>';
+  h += '<div class="grade2"><div class="card"><h2>Saldo devedor projetado</h2><div class="sub">Pelo plano de pagamento atual (EVOLUCAO_DIVIDA).</div><div class="graf" id="gDv"></div></div>';
+  h += '<div class="card"><h2>Por tipo de dívida</h2><div id="gTp"></div></div></div>';
+  h += '<div class="grade2"><div class="card"><h2>Maiores credores</h2><div id="gCr"></div></div><div class="card"><h2>Contas a pagar por prazo</h2><div id="gPz"></div></div></div>';
+  box.innerHTML = h;
+  linha($('gDv'), dv.meses.map((m, i) => ({ k: m, v: dv.saldo[i], extra: 'Pagamento ' + brl(dv.pagamento ? dv.pagamento[i] : null) })));
+  barrasSimples($('gTp'), (dv.tipos || []).map(t => ({ nm: t.tipo, v: t.saldo })), v => brl(v), 'Sem dados.');
+  barrasSimples($('gCr'), (r.credores || []).filter(x => !/^total/i.test(x.credor)).map(x => ({ nm: x.credor, v: x.saldo })), v => brl(v), 'Sem dados.');
+  barrasSimples($('gPz'), (r.prazo || []).filter(x => !/^total/i.test(x.faixa)).map(x => ({ nm: x.faixa, v: x.valor })), v => brl(v), 'Sem dados.');
+}
+function linha(box, itens) {
+  const W = Math.max(320, box.clientWidth || 560), H = 220, pl = 54, pb = 22, pt = 10, pr = 8, vs = itens.map(i => i.v || 0);
+  const mx = Math.max(...vs), mn = Math.min(...vs), passo = escalaPasso(mx - mn || mx || 1), topo = Math.ceil(mx / passo) * passo, fundo = Math.max(0, Math.floor(mn / passo) * passo - passo);
+  const x = i => pl + (W - pl - pr) * i / Math.max(1, itens.length - 1), y = v => pt + (H - pt - pb) * (topo - v) / ((topo - fundo) || 1);
+  let s = '<svg viewBox="0 0 ' + W + ' ' + H + '">';
+  for (let v = fundo; v <= topo + 0.1; v += passo) s += '<line class="g" x1="' + pl + '" x2="' + (W - pr) + '" y1="' + y(v) + '" y2="' + y(v) + '"/><text x="' + (pl - 6) + '" y="' + (y(v) + 4) + '" text-anchor="end">' + curtoS(v) + '</text>';
+  s += '<polyline fill="none" stroke="var(--serie)" stroke-width="2" points="' + itens.map((it, i) => x(i) + ',' + y(it.v || 0)).join(' ') + '"/>';
+  itens.forEach((it, i) => {
+    const w = (W - pl - pr) / Math.max(1, itens.length - 1);
+    s += '<g data-t="' + esc(nomeMes(it.k) + '\nSaldo ' + brl(it.v) + (it.extra ? '\n' + it.extra : '')) + '"><rect class="hit" x="' + (x(i) - w / 2) + '" y="' + pt + '" width="' + w + '" height="' + (H - pt - pb) + '"/><circle cx="' + x(i) + '" cy="' + y(it.v || 0) + '" r="' + (i % 6 === 0 ? 4 : 0) + '" fill="var(--serie)" stroke="#fff" stroke-width="2"/></g>';
+    if (i % 6 === 0) s += '<text x="' + x(i) + '" y="' + (H - 6) + '" text-anchor="middle">' + MESES[+it.k.slice(5, 7) - 1] + '/' + it.k.slice(2, 4) + '</text>';
+  });
+  box.innerHTML = s + '</svg>'; dicas(box);
+}
+function cEquipes(box, d) {
+  const e = d.equipes; if (!e) { box.innerHTML = '<div class="card nada">Resultado por equipe não publicado.</div>'; return; }
+  const eqs = e.equipes.filter(x => !/total|geral|indireto/i.test(x.equipe));
+  const tot = e.equipes.find(x => /^total/i.test(x.equipe)) || {};
+  let h = '<div class="kpis">' + kpiH('Receita bruta', brl(tot.receita), '<small>' + (e.competencia ? nomeMes(e.competencia) : '') + '</small>') + kpiH('EBIT das equipes', brl(tot.ebit), '<small>margem ' + pct(tot.margem) + '</small>', tot.ebit < 0) + '</div>';
+  h += '<div class="card"><h2>EBIT por equipe — ' + (e.competencia ? nomeMes(e.competencia) : '') + '</h2><div class="sub">Competência definida na aba RESULTADO_CONTRATOS (célula N1) do Excel.</div><div class="graf" id="gEqC"></div></div>';
+  h += '<div class="card"><h2>Resultado por equipe</h2><div class="tab"><table><thead><tr><th>Equipe</th><th>Responsável</th><th>Receita bruta</th><th>Custos diretos</th><th>Margem contrib.</th><th>Indiretos</th><th>EBIT</th><th>Margem EBIT</th></tr></thead><tbody>';
+  eqs.slice().sort((a, b) => (b.ebit || 0) - (a.ebit || 0)).forEach(x => { h += '<tr><td><b>' + esc(x.equipe) + '</b></td><td>' + esc(x.responsavel || '') + '</td><td>' + nf(x.receita) + '</td><td>' + nf(x.diretos) + '</td><td>' + nf(x.mc) + '</td><td>' + nf(x.indiretos) + '</td><td class="' + (x.ebit < 0 ? 'neg' : '') + '"><b>' + nf(x.ebit) + '</b></td><td class="' + (x.margem < 0 ? 'neg' : '') + '">' + pct(x.margem) + '</td></tr>'; });
+  h += '</tbody></table></div></div>';
+  box.innerHTML = h;
+  barrasMes($('gEqC'), eqs.map(x => ({ k: '2000-01', v: x.ebit, rot: x.equipe.replace('EQUIPE ', '').replace('MULTI TAREFA', 'MT').replace('DE PLANTIO', 'PLANTIO'), tip: x.equipe + '\nEBIT ' + brl(x.ebit) + '\nMargem ' + pct(x.margem) })));
+}
+function cForn(box, d) {
+  const f = d.fornecedores; if (!f) { box.innerHTML = '<div class="card nada">Fornecedores não publicados.</div>'; return; }
+  const t = f.total || {};
+  let h = '<div class="kpis">' + kpiH('A segurar até ' + (f.corte ? f.corte.split('-').reverse().join('/') : ''), brl(t.segurar), '<small>' + (f.lista || []).length + ' fornecedores</small>') + kpiH('Já em atraso', brl(t.emAtraso), '<small>a pagar + segurar vencidos</small>', true) + kpiH('Total acumulado', brl(t.total), '<small>segurar + a pagar no período</small>') + '</div>';
+  h += '<div class="card"><h2>Fornecedores a segurar</h2><div class="tab"><table><thead><tr><th>Fornecedor</th><th>Categoria</th><th>Títulos</th><th>Dias de atraso</th><th>A segurar</th><th>Em atraso</th><th>A pagar</th><th>Total</th></tr></thead><tbody>';
+  (f.lista || []).forEach(x => { h += '<tr><td><b>' + esc(x.fornecedor) + '</b></td><td>' + esc(x.categoria) + '</td><td>' + nf(x.titulos) + '</td><td>' + (x.diasAtraso ? '<span class="tag ' + (x.diasAtraso > 60 ? 'serio' : 'aviso') + '">' + nf(x.diasAtraso) + '</span>' : '0') + '</td><td>' + nf(x.segurar) + '</td><td>' + nf(x.emAtraso) + '</td><td>' + nf(x.aPagar) + '</td><td><b>' + nf(x.total) + '</b></td></tr>'; });
+  h += '</tbody></table></div><div class="nota">Da aba ACUMULADO_FORNECEDORES.</div></div>';
+  box.innerHTML = h;
+}
+function cReducao(box, d) {
+  const r = d.reducao; if (!r) { box.innerHTML = '<div class="card nada">Indicador de redução não publicado.</div>'; return; }
+  const ult = r.meses.indexOf(r.ultimo);
+  const e = r.economia || {}, red = r.reducao || {};
+  let h = '<div class="kpis">' + kpiH('Meta de redução', pct(r.meta, 0), '<small>vs base ' + (r.baseIni ? nomeMes(r.baseIni) : '') + '–' + (r.baseFim ? nomeMes(r.baseFim) : '') + '</small>') +
+    kpiH('Economia no último mês realizado', brl(e.mes && ult >= 0 ? e.mes[ult] : null), '<small>' + (r.ultimo ? nomeMes(r.ultimo) + ' vs mês anterior' : '') + '</small>', e.mes && ult >= 0 && e.mes[ult] < 0) +
+    kpiH('Economia acumulada', brl(e.acumulada && ult >= 0 ? e.acumulada[ult] : null), '<small>até ' + (r.ultimo ? nomeMes(r.ultimo) : '') + '</small>', e.acumulada && ult >= 0 && e.acumulada[ult] < 0) + '</div>';
+  h += '<div class="card"><h2>Redução de custos mês a mês</h2><div class="sub">Positivo = custo caiu em relação ao mês anterior. Meses “projetado” usam o DRE projetado.</div><div class="tab"><table><thead><tr><th>Linha</th>' + r.meses.map((m, i) => '<th class="' + (/proj/i.test(r.tipoMes[i]) ? 'pj' : '') + '">' + nomeMes(m) + '</th>').join('') + '</tr></thead><tbody>';
+  const vl = r.valores || {};
+  const row = (rot, arr, f, cls) => '<tr class="' + (cls || '') + '"><td>' + rot + '</td>' + (arr || []).map((v, i) => '<td class="' + (/proj/i.test(r.tipoMes[i]) ? 'pj' : '') + '">' + f(v) + '</td>').join('') + '</tr>';
+  const pr = v => v == null ? '' : '<span class="' + (v > 0.0005 ? 'bom' : v < -0.0005 ? 'ruim' : '') + '">' + (v > 0 ? '+' : '') + nf(v * 100, 1) + '%</span>';
+  h += row('Custos totais', vl.custos, nf, 'grp') + row('Redução vs mês anterior', red.custos, pr) + row('Pessoal', red.pessoal, pr) + row('Operacional', red.operacional, pr) + row('Administrativo', red.administrativo, pr);
+  h += row('Custo / receita líquida', vl.custoReceita, v => v == null ? '' : pct(v)) + row('Economia no mês (R$)', e.mes, v => v == null ? '' : '<span class="' + (v > 0 ? 'bom' : v < 0 ? 'ruim' : '') + '">' + nf(v) + '</span>') + row('Economia acumulada (R$)', e.acumulada, v => v == null ? '' : nf(v)) + row('Status vs meta', e.status, v => esc(v || ''));
+  h += '</tbody></table></div></div>';
+  const fs = (r.fornecedores || []).filter(x => !x.total);
+  if (fs.length) { h += '<div class="card"><h2>Economia por fornecedor no último mês</h2><div id="gRf"></div></div>'; }
+  box.innerHTML = h;
+  if (fs.length) barrasSimplesSinal($('gRf'), fs.sort((a, b) => b.economia - a.economia).map(x => ({ nm: x.fornecedor, v: x.economia })));
+}
+function barrasSimplesSinal(box, itens) {
+  const max = Math.max(...itens.map(i => Math.abs(i.v)), 1);
+  box.innerHTML = '<div class="hb">' + itens.map(i => '<div class="nm" title="' + esc(i.nm) + '">' + esc(i.nm) + '</div><div class="tr"><i style="width:' + (Math.abs(i.v) / max * 100) + '%' + (i.v < 0 ? ';background:var(--serio)' : '') + '"></i></div><div class="vl' + (i.v < 0 ? ' neg' : '') + '">' + brl(i.v) + '</div>').join('') + '</div><div class="nota">Verde = economizou vs mês anterior; vermelho = gastou mais.</div>';
 }
 
 /* ---------------- início ---------------- */
