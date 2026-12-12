@@ -128,6 +128,13 @@
   .subabas button.sel { color:var(--mata); font-weight:600; border-bottom-color:var(--folha); }
   .barra2 { display:flex; flex-wrap:wrap; gap:8px 16px; align-items:center; margin:0 0 16px; font-size:14px; color:var(--tx2); }
   .barra2 select { font-size:14px; padding:7px 10px; border-radius:8px; border:1px solid #C9D3CD; margin-left:8px; background:#fff; color:var(--tx); }
+  /* RH */
+  .al.info .ic { background:#E6EEF0; color:#36535C; }
+  .vb text.v { fill:var(--tx2); font-weight:600; }
+  .hb3 .tr i.c3 { background:var(--mata2); }
+  td.tl, th.tl { text-align:left; }
+  .chips { display:flex; flex-wrap:wrap; gap:6px; }
+  .chips span { font-size:12.5px; background:var(--linha2); color:var(--tx2); border-radius:999px; padding:2px 10px; }
   .carreg { text-align:center; padding:48px 10px; color:var(--tx3); }
   .nota { font-size:12.5px; color:var(--tx3); margin-top:10px; }
   .peq { font-size:12.5px; color:var(--tx3); text-align:center; margin-top:20px; }
@@ -178,6 +185,10 @@
     <section id="secCtrl" style="display:none">
       <div id="ctrlCorpo"><div class="carreg">Carregando a controladoria…</div></div>
     </section>
+
+    <section id="secRh" style="display:none">
+      <div id="rhCorpo"><div class="carreg">Carregando o painel de RH…</div></div>
+    </section>
   </div>
   <div class="peq" id="versao"></div>
 </main>
@@ -185,7 +196,7 @@
 
 <script>
 const SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbyKQmd-Ljy8RWci2Cp4vw-U2TDwyIha-HFq5Ax9_nouhrBW_L8EoV9VctYPqfemmaEK/exec';
-const VERSAO = 'Painel v1.2';
+const VERSAO = 'Painel v1.3';
 const $ = id => document.getElementById(id);
 const LS = { get(k, d) { try { const v = localStorage.getItem(k); return v === null ? d : v; } catch (e) { return d; } },
              set(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }, del(k) { try { localStorage.removeItem(k); } catch (e) {} } };
@@ -219,14 +230,16 @@ function telas() {
   const ops = [];
   if (sess.perfis.frota) ops.push(['frota', 'Frota']);
   if (sess.perfis.controladoria) ops.push(['ctrl', 'Controladoria']);
+  if (sess.perfis.rh) ops.push(['rh', 'RH']);
   if (!ops.some(o => o[0] === aba)) aba = ops.length ? ops[0][0] : 'frota';
   ops.forEach(o => { const b = document.createElement('button'); b.textContent = o[1]; if (o[0] === aba) b.className = 'sel'; b.onclick = () => { aba = o[0]; LS.set('pn_aba', aba); telas(); carregar(); }; ab.appendChild(b); });
   $('secFrota').style.display = aba === 'frota' ? '' : 'none';
   $('secCtrl').style.display = aba === 'ctrl' ? '' : 'none';
+  $('secRh').style.display = aba === 'rh' ? '' : 'none';
   $('mes').style.display = aba === 'frota' ? '' : 'none';
 }
 function encerrar() {
-  sess = { token: '', nome: '', perfis: {} }; dadosFrota = {};
+  sess = { token: '', nome: '', perfis: {} }; dadosFrota = {}; rhDados = {}; ctrl = null;
   ['pn_token', 'pn_nome', 'pn_perfis'].forEach(LS.del);
   telas();
 }
@@ -252,6 +265,7 @@ $('sair').onclick = async () => { const t = sess.token; encerrar(); try { await 
 async function carregar(forcar) {
   if (!sess.token) return;
   if (aba === 'frota') return carregarFrota(forcar);
+  if (aba === 'rh') return carregarRh(forcar);
   return carregarCtrl(forcar);
 }
 async function carregarFrota(forcar) {
@@ -268,7 +282,7 @@ async function carregarFrota(forcar) {
   } catch (e) { $('frotaCorpo').innerHTML = '<div class="card carreg">' + esc(navigator.onLine ? e.message : 'Sem internet. O painel precisa de sinal.') + '</div>'; }
 }
 $('mes').onchange = () => { mesSel = $('mes').value; carregarFrota(); };
-$('atualizar').onclick = () => { dadosFrota = {}; ctrl = null; carregar(true); };
+$('atualizar').onclick = () => { dadosFrota = {}; ctrl = null; rhDados = {}; carregar(true); };
 
 /* ---------------- desenho: frota ---------------- */
 function delta(a, b, menorMelhor) {
@@ -624,6 +638,176 @@ function cReducao(box, d) {
 function barrasSimplesSinal(box, itens) {
   const max = Math.max(...itens.map(i => Math.abs(i.v)), 1);
   box.innerHTML = '<div class="hb">' + itens.map(i => '<div class="nm" title="' + esc(i.nm) + '">' + esc(i.nm) + '</div><div class="tr"><i style="width:' + (Math.abs(i.v) / max * 100) + '%' + (i.v < 0 ? ';background:var(--serio)' : '') + '"></i></div><div class="vl' + (i.v < 0 ? ' neg' : '') + '">' + brl(i.v) + '</div>').join('') + '</div><div class="nota">Verde = economizou vs mês anterior; vermelho = gastou mais.</div>';
+}
+
+/* ================= RH ================= */
+let rhDados = {}, rhComp = '', rhSub = LS.get('pn_rsub', 'resumo');
+const RSUBS = [['resumo', 'Resumo'], ['aus', 'Faltas e atestados'], ['he', 'Horas extras'], ['quadro', 'Quadro de pessoal'], ['ponto', 'Ponto'], ['cham', 'Chamada diária']];
+const dBr = s => s ? s.slice(8, 10) + '/' + s.slice(5, 7) : '';
+const hh = v => v == null ? '—' : nf(v, v % 1 ? 1 : 0) + ' h';
+async function carregarRh(forcar) {
+  const k = rhComp || 'atual';
+  if (rhDados[k] && !forcar) return desenharRh(rhDados[k]);
+  $('rhCorpo').innerHTML = '<div class="carreg">Carregando o painel de RH…</div>';
+  try {
+    const j = await api({ acao: 'rh', mes: rhComp });
+    if (!j.ok) throw new Error(j.msg);
+    rhDados[k] = j.rh; rhDados[j.rh.comp] = j.rh;
+    if (!rhComp) rhComp = j.rh.comp;
+    desenharRh(j.rh);
+  } catch (e) { $('rhCorpo').innerHTML = '<div class="card carreg">' + esc(navigator.onLine ? e.message : 'Sem internet. O painel precisa de sinal.') + '</div>'; }
+}
+function desenharRh(r) {
+  $('gerado').textContent = 'RH · dados de ' + r.geradoEm + (r.fonte === 'Excel' ? ' · competência do grupo de WhatsApp (Excel)' : '');
+  let h = '<div class="subabas">' + RSUBS.map(s => '<button data-s="' + s[0] + '"' + (s[0] === rhSub ? ' class="sel"' : '') + '>' + s[1] + '</button>').join('') + '</div>';
+  h += '<div class="barra2"><label>Competência <select id="rMes">' + (r.comps || [r.comp]).map(c => '<option value="' + c + '"' + (c === r.comp ? ' selected' : '') + '>' + nomeMes(c) + '</option>').join('') + '</select></label>' +
+    '<span class="nota" style="margin:0">' + dBr(r.ini) + ' a ' + dBr(r.fim) + (r.aberta ? ' · em aberto, dados até ' + dBr(r.ate) : ' · fechada') + ' · ' + r.diasUteis + ' dias úteis</span></div>';
+  h += '<div id="rSub"></div>';
+  $('rhCorpo').innerHTML = h;
+  $('rhCorpo').querySelectorAll('.subabas button').forEach(b => b.onclick = () => { rhSub = b.dataset.s; LS.set('pn_rsub', rhSub); desenharRh(r); });
+  $('rMes').onchange = () => { rhComp = $('rMes').value; carregarRh(); };
+  const box = $('rSub');
+  try { ({ resumo: rResumo, aus: rAus, he: rHe, quadro: rQuadro, ponto: rPonto, cham: rCham }[rhSub] || rResumo)(box, r); }
+  catch (e) { box.innerHTML = '<div class="card">Não consegui montar esta parte: ' + esc(e.message) + '</div>'; }
+}
+function rDelta(a, b, menorMelhor, r) {
+  if (!r.kpiAnt) return '<small>' + (r.parcialDesde ? 'sem comparação: app desde ' + dBr(r.parcialDesde) : 'sem competência anterior no painel') + '</small>';
+  if (!b) return '<small>' + (a ? 'sem registro' : 'nenhum') + ' em ' + nomeMes(r.anterior) + (r.aberta ? ' até ' + dBr(r.ateAnterior) : '') + '</small>';
+  const d = (a - b) / b * 100, x = Math.round(d);
+  const quando = nomeMes(r.anterior) + (r.aberta ? ' até ' + dBr(r.ateAnterior) : '');
+  if (x === 0) return '<small><i>=</i> igual a ' + quando + '</small>';
+  const bom = menorMelhor ? d < 0 : d > 0;
+  return '<small><i style="color:' + (bom ? 'var(--bom)' : 'var(--serio)') + '">' + (d > 0 ? '▲ ' : '▼ ') + Math.abs(x) + '%</i> vs ' + quando + '</small>';
+}
+function rAtencao(lista, vazio) {
+  return '<div class="card"><h2>Pontos de atenção</h2>' + (lista.length ? lista.map(x => '<div class="al ' + x.nivel + '"><span class="ic">' + (x.nivel === 'serio' ? 'Alto' : x.nivel === 'aviso' ? 'Atenção' : 'Info') + '</span><div>' + esc(x.txt) + '</div></div>').join('') : '<div class="nada">' + esc(vazio || '✓ Nada fora do normal nesta competência.') + '</div>') + '</div>';
+}
+function rResumo(box, r) {
+  const k = r.kpi, a = r.kpiAnt || {};
+  let h = '<div class="kpis">';
+  h += kpiH('Absenteísmo', k.absenteismo == null ? '—' : pct(k.absenteismo), k.absenteismo == null ? '<small>sem chamada no período</small>' : '<small>' + nf(k.ausencias) + ' ausências em ' + nf(k.escalados) + ' escalações</small>', k.absenteismo > 0.05);
+  h += kpiH('Faltas injustificadas', nf(k.faltas), rDelta(k.faltas, a.faltas, true, r), false);
+  h += kpiH('Atestados e justificadas', nf(k.atestados + k.justificadas), '<small>' + nf(k.atestados) + ' atestado(s) · ' + nf(k.justificadas) + ' justificada(s)</small>');
+  h += kpiH('Horas extras', hh(k.he), rDelta(k.he, a.he, true, r));
+  h += kpiH('Desconto de marmitas', brl(k.desconto), '<small>' + nf(k.marmitas) + ' marmita(s) · ' + nf(k.dsr) + ' DSR a descontar</small>');
+  h += kpiH('Efetivo ativo', nf(r.quadro.ativos), '<small>' + nf(r.quadro.fora) + ' de férias ou afastado(s)</small>');
+  h += '</div><div class="nota" style="margin:-6px 2px 14px">Absenteísmo = faltas, atestados e justificadas ÷ pessoas escaladas nas chamadas do app. ' + (r.fonte === 'Excel' ? 'Esta competência veio do grupo de WhatsApp, sem chamada diária: o absenteísmo não pode ser medido.' : '') + '</div>';
+  h += rAtencao(r.atencao);
+  h += '<div class="grade2"><div class="card"><h2>Faltas e atestados por competência</h2><div class="leg"><span><i style="background:var(--serie)"></i>Faltas injustificadas</span><span><i style="background:var(--serie2)"></i>Atestados e justificadas</span></div><div class="graf" id="gRaus"></div><div class="nota">Barra mais clara na competência em aberto (parcial).</div></div>';
+  h += '<div class="card"><h2>Horas extras por competência</h2><div class="sub">Horas já com as regras da folha (intervalo e encarregado).</div><div class="graf" id="gRhe"></div></div></div>';
+  h += '<div class="card"><h2>Por equipe</h2><div class="tab"><table><thead><tr><th>Equipe</th><th class="tl">Encarregado</th><th>Efetivo</th><th>Faltas</th><th>Atestados</th><th>Justif.</th><th>Absenteísmo</th><th>Horas extras</th><th>HE por pessoa</th><th>Marmitas</th></tr></thead><tbody>';
+  r.porEquipe.forEach(e => { h += '<tr><td><b>' + esc(e.equipe) + '</b></td><td class="tl">' + esc(e.encarregado || '—') + '</td><td>' + nf(e.efetivo) + '</td><td>' + (e.faltas ? '<b>' + nf(e.faltas) + '</b>' : '0') + '</td><td>' + nf(e.atestados) + '</td><td>' + nf(e.justificadas) + '</td><td>' + (e.absenteismo == null ? '<span class="nd">sem chamada</span>' : '<span class="' + (e.absenteismo > 0.05 ? 'ruim' : '') + '">' + pct(e.absenteismo) + '</span>') + '</td><td>' + hh(e.he) + '</td><td>' + (e.hePessoa == null ? '—' : hh(e.hePessoa)) + '</td><td>' + brl(e.desconto) + '</td></tr>'; });
+  const t = r.kpi;
+  h += '<tr class="res"><td>Total</td><td></td><td>' + nf(r.porEquipe.reduce((s, e) => s + e.efetivo, 0)) + '</td><td>' + nf(t.faltas) + '</td><td>' + nf(t.atestados) + '</td><td>' + nf(t.justificadas) + '</td><td>' + pct(t.absenteismo) + '</td><td>' + hh(t.he) + '</td><td></td><td>' + brl(t.desconto) + '</td></tr>';
+  h += '</tbody></table></div><div class="nota">Efetivo = ativos hoje no cadastro do app. Marmita: R$ ' + nf(r.marmita, 2) + ' por falta injustificada (equipe Milan e exceções do cadastro não descontam).</div></div>';
+  box.innerHTML = h;
+  rBarras($('gRaus'), r.evolucao.map(x => ({ rot: nomeMes(x.comp), v: x.faltas, v2: x.atestados + x.justificadas, parcial: x.parcial, tip: nomeMes(x.comp) + (x.parcial ? ' (parcial)' : '') + '\nFaltas ' + x.faltas + '\nAtestados ' + x.atestados + ' · justificadas ' + x.justificadas + (x.absenteismo != null ? '\nAbsenteísmo ' + pct(x.absenteismo) : '') })), 'faltas');
+  rBarras($('gRhe'), r.evolucao.map(x => ({ rot: nomeMes(x.comp), v: x.he, parcial: x.parcial, tip: nomeMes(x.comp) + (x.parcial ? ' (parcial)' : '') + '\n' + hh(x.he) + ' de hora extra' })), 'h');
+}
+/* barras verticais por competência (1 ou 2 séries lado a lado) */
+function rBarras(box, itens, un) {
+  if (!itens.length) { box.innerHTML = '<div class="nada">Sem dados.</div>'; return; }
+  const W = Math.max(300, box.clientWidth || 480), H = 190, pl = 40, pb = 24, pt = 16, pr = 4, dois = itens.some(i => i.v2 != null);
+  const max = Math.max(1, ...itens.map(i => Math.max(i.v || 0, i.v2 || 0))), passo = escalaPasso(max), topo = Math.ceil(max / passo) * passo;
+  const n = itens.length, gw = (W - pl - pr) / n, y = v => pt + (H - pt - pb) * (1 - v / topo);
+  const bw = Math.min(dois ? 26 : 40, gw * (dois ? 0.32 : 0.5));
+  let s = '<svg class="vb" viewBox="0 0 ' + W + ' ' + H + '" role="img">';
+  for (let v = 0; v <= topo + 1e-9; v += passo) s += '<line class="g" x1="' + pl + '" x2="' + (W - pr) + '" y1="' + y(v) + '" y2="' + y(v) + '"/><text x="' + (pl - 6) + '" y="' + (y(v) + 4) + '" text-anchor="end">' + curto(v) + '</text>';
+  itens.forEach((it, i) => {
+    const cx = pl + gw * i + gw / 2, x1 = dois ? cx - bw - 1 : cx - bw / 2, op = it.parcial ? ' style="opacity:.55"' : '';
+    s += '<g data-t="' + esc(it.tip || '') + '"><rect class="hit" x="' + (pl + gw * i) + '" y="' + pt + '" width="' + gw + '" height="' + (H - pt - pb) + '"/>';
+    if (it.v > 0) s += '<path class="bar"' + op + ' d="' + barPath(x1, H - pb, bw, Math.max(H - pb - y(it.v), 1)) + '"/>';
+    if (dois && it.v2 > 0) s += '<path class="bar" style="fill:var(--serie2)' + (it.parcial ? ';opacity:.55' : '') + '" d="' + barPath(cx + 1, H - pb, bw, Math.max(H - pb - y(it.v2), 1)) + '"/>';
+    s += '<text class="v" x="' + (dois ? x1 + bw / 2 : cx) + '" y="' + (y(it.v || 0) - 4) + '" text-anchor="middle">' + (it.v ? nf(it.v) : '') + '</text>';
+    s += '</g><text x="' + cx + '" y="' + (H - 6) + '" text-anchor="middle">' + esc(it.rot) + '</text>';
+  });
+  s += '<line class="base" x1="' + pl + '" x2="' + (W - pr) + '" y1="' + (H - pb) + '" y2="' + (H - pb) + '"/></svg>';
+  box.innerHTML = s; dicas(box);
+}
+function rAus(box, r) {
+  const k = r.kpi, al = r.atencao.filter(a => /faltas injustificadas|ponto no mesmo dia/.test(a.txt));
+  let h = '<div class="kpis">' + kpiH('Faltas injustificadas', nf(k.faltas), rDelta(k.faltas, (r.kpiAnt || {}).faltas, true, r)) + kpiH('Atestados', nf(k.atestados), '<small>dias abonados</small>') + kpiH('Faltas justificadas', nf(k.justificadas), '<small>sem desconto</small>') +
+    kpiH('DSR a descontar', nf(k.dsr), '<small>1ª falta injustificada da semana</small>') + kpiH('Desconto de marmitas', brl(k.desconto), '<small>' + nf(k.marmitas) + ' marmita(s)</small>') + '</div>';
+  h += '<div class="grade2"><div class="card"><h2>Faltas injustificadas por dia da semana</h2><div class="sub">Concentração na segunda ou na sexta costuma indicar emenda de fim de semana.</div><div id="gDow"></div></div>';
+  h += '<div class="card"><h2>Ausências por equipe</h2><div id="gAusEq"></div></div></div>';
+  h += '<div class="card"><h2>Colaboradores com ausência</h2><div class="sub">Ordenado por faltas injustificadas. Em destaque: ' + 3 + ' ou mais faltas na competência.</div><div class="tab"><table><thead><tr><th>Colaborador</th><th class="tl">Equipe</th><th>Faltas</th><th>DSR</th><th>Atestados</th><th>Justif.</th><th>Marmitas (R$)</th><th>Última falta</th></tr></thead><tbody>';
+  if (!r.ausencias.length) h += '<tr><td colspan="8" class="nada">Nenhuma ausência lançada.</td></tr>';
+  r.ausencias.forEach(x => { h += '<tr><td><b>' + esc(x.nome) + '</b></td><td class="tl">' + esc(x.equipe) + '</td><td>' + (x.faltas >= 3 ? '<span class="tag serio">' + x.faltas + '</span>' : nf(x.faltas)) + '</td><td>' + nf(x.dsr) + '</td><td>' + nf(x.atestados) + '</td><td>' + nf(x.justificadas) + '</td><td>' + (x.desconto ? brl(x.desconto) : '—') + '</td><td>' + (x.ultFalta ? dBr(x.ultFalta) : '—') + '</td></tr>'; });
+  h += '</tbody></table></div><div class="nota">Atestado é contado em dias; o motivo e o arquivo ficam só na pasta restrita do RH.</div></div>';
+  if (al.length) h += rAtencao(al);
+  box.innerHTML = h;
+  barrasSimples($('gDow'), r.porDiaSemana.filter(d => d.dia !== 'Sáb' || d.faltas).map(d => ({ nm: d.dia, v: d.faltas })), v => nf(v), '');
+  const eqs = r.porEquipe.filter(e => e.faltas + e.atestados + e.justificadas > 0).sort((a, b) => (b.faltas + b.atestados + b.justificadas) - (a.faltas + a.atestados + a.justificadas));
+  barrasSimples($('gAusEq'), eqs.map(e => ({ nm: e.equipe, v: e.faltas + e.atestados + e.justificadas })), v => nf(v), 'Nenhuma ausência lançada.');
+}
+function rHe(box, r) {
+  const k = r.kpi;
+  let h = '<div class="kpis">' + kpiH('Horas extras', hh(k.he), rDelta(k.he, (r.kpiAnt || {}).he, true, r)) + kpiH('Dia útil', hh(k.heUtil), '<small>após o fim do expediente</small>') + kpiH('Sábado', hh(k.heSab), '<small>adicional ' + pct(0.6, 0) + '</small>') + kpiH('Domingo e feriado', hh(k.heDomFer), '<small>adicional 100%</small>') +
+    kpiH('Acima de ' + nf(r.limiteHe) + ' h em dia útil', nf(r.heExcesso.length), '<small>registro(s) por pessoa e dia</small>', r.heExcesso.length > 0) + '</div>';
+  h += '<div class="card"><h2>Horas extras por equipe</h2><div class="leg"><span><i style="background:var(--serie)"></i>Dia útil</span><span><i style="background:var(--serie2)"></i>Sábado</span><span><i style="background:var(--mata2)"></i>Domingo e feriado</span></div><div id="gHeEq"></div></div>';
+  h += '<div class="grade2"><div class="card"><h2>Quem mais fez hora extra</h2><div id="gHeCol"></div></div>';
+  h += '<div class="card"><h2>Motivo / fazenda informada</h2><div class="sub">Campo “Atividade / Fazenda” do lançamento no app.</div><div id="gHeAt"></div></div></div>';
+  if (r.heExcesso.length) {
+    h += '<div class="card"><h2>Acima de ' + nf(r.limiteHe) + ' h em dia útil</h2><div class="sub">A CLT limita a hora extra a 2 h por dia. Conferir motivo e se o horário foi digitado certo.</div><div class="tab"><table><thead><tr><th>Colaborador</th><th class="tl">Equipe</th><th>Dia</th><th>Horas</th></tr></thead><tbody>' +
+      r.heExcesso.map(x => '<tr><td>' + esc(x.nome) + '</td><td class="tl">' + esc(x.equipe) + '</td><td>' + dBr(x.d) + '</td><td><b>' + hh(x.h) + '</b></td></tr>').join('') + '</tbody></table></div></div>';
+  }
+  if (r.heEncarregado.length) {
+    h += '<div class="card"><h2>Encarregado em dia útil</h2><div class="sub">Gravado para auditoria, mas fora do total: pela regra, encarregado só recebe hora extra em fim de semana e feriado.</div><div class="tab"><table><thead><tr><th>Encarregado</th><th class="tl">Equipe</th><th>Dia</th><th>Horas</th></tr></thead><tbody>' +
+      r.heEncarregado.map(x => '<tr><td>' + esc(x.nome) + '</td><td class="tl">' + esc(x.equipe) + '</td><td>' + dBr(x.d) + '</td><td>' + hh(x.h) + '</td></tr>').join('') + '</tbody></table></div></div>';
+  }
+  box.innerHTML = h;
+  const eqs = r.porEquipe.filter(e => e.he > 0).sort((a, b) => b.he - a.he), max = Math.max(1, ...eqs.map(e => e.he));
+  $('gHeEq').innerHTML = eqs.length ? '<div class="hb hb3">' + eqs.map(e => {
+    const w1 = e.heUtil / max * 100, w2 = e.heSab / max * 100, w3 = e.heDomFer / max * 100;
+    return '<div class="nm">' + esc(e.equipe) + '</div><div class="tr" title="' + esc('Dia útil ' + hh(e.heUtil) + '\nSábado ' + hh(e.heSab) + '\nDomingo e feriado ' + hh(e.heDomFer) + (e.hePessoa != null ? '\n' + hh(e.hePessoa) + ' por pessoa' : '')) + '">' +
+      '<i style="width:' + w1 + '%;border-radius:0"></i><i class="c2" style="left:calc(' + w1 + '% + ' + (w1 ? 2 : 0) + 'px);width:' + w2 + '%;border-radius:0"></i><i class="c3" style="left:calc(' + (w1 + w2) + '% + ' + ((w1 ? 2 : 0) + (w2 ? 2 : 0)) + 'px);width:' + w3 + '%"></i></div><div class="vl">' + hh(e.he) + '</div>';
+  }).join('') + '</div><div class="nota">Passe o dedo ou o mouse na barra para ver a divisão e as horas por pessoa.</div>' : '<div class="nada">Nenhuma hora extra na competência.</div>';
+  barrasSimples($('gHeCol'), r.topHe.map(x => ({ nm: x.nome, v: x.he })), hh, 'Nenhuma hora extra na competência.');
+  barrasSimples($('gHeAt'), r.porAtividade.map(x => ({ nm: x.nome, v: x.he })), hh, 'Nenhuma hora extra na competência.');
+}
+function rQuadro(box, r) {
+  const q = r.quadro, m = q.mov;
+  let h = '<div class="kpis">' + kpiH('Ativos', nf(q.ativos), '<small>cadastro do app hoje</small>') + kpiH('Férias ou afastados', nf(q.fora), '<small>fora da chamada</small>') +
+    kpiH('Admissões', nf(m.admissoes), '<small>na competência</small>') + kpiH('Desligamentos', nf(m.desligamentos), '<small>na competência</small>') +
+    kpiH('Rotatividade', m.turnover == null ? '—' : pct(m.turnover), '<small>(admissões + desligamentos) ÷ 2 ÷ ativos</small>') + '</div>';
+  if (m.ajustesCadastro) h += '<div class="nota" style="margin:-6px 2px 14px">' + m.ajustesCadastro + ' movimentação(ões) do ajuste de cadastro de 10/12 ficaram fora da rotatividade (pessoas que já tinham saído).</div>';
+  h += '<div class="card"><h2>Quadro por equipe e função</h2><div class="tab"><table><thead><tr><th>Equipe</th>' + q.funcoes.map(f => '<th>' + esc(f) + '</th>').join('') + '<th>Total</th><th>Férias / afast.</th><th>Disponíveis</th></tr></thead><tbody>';
+  q.equipes.forEach(e => { h += '<tr><td><b>' + esc(e.equipe) + '</b></td>' + q.funcoes.map(f => '<td>' + (e.fn[f] ? nf(e.fn[f]) : '<span class="nd">0</span>') + '</td>').join('') + '<td><b>' + nf(e.total) + '</b></td><td>' + (e.fora ? '<span class="tag aviso">' + e.fora + '</span>' : '0') + '</td><td>' + nf(e.total - e.fora) + '</td></tr>'; });
+  h += '<tr class="res"><td>Total</td>' + q.funcoes.map(f => '<td>' + nf(q.equipes.reduce((s, e) => s + (e.fn[f] || 0), 0)) + '</td>').join('') + '<td>' + nf(q.ativos) + '</td><td>' + nf(q.fora) + '</td><td>' + nf(q.ativos - q.fora) + '</td></tr></tbody></table></div></div>';
+  h += '<div class="grade2"><div class="card"><h2>Férias e afastamentos</h2>' + (q.afastados.length ? '<div class="tab"><table><thead><tr><th>Colaborador</th><th class="tl">Equipe</th><th class="tl">Situação</th></tr></thead><tbody>' + q.afastados.map(x => '<tr><td>' + esc(x.nome) + '</td><td class="tl">' + esc(x.equipe) + '</td><td class="tl">' + esc(x.situacao) + '</td></tr>').join('') + '</tbody></table></div>' : '<div class="nada">Ninguém de férias ou afastado.</div>') + '</div>';
+  h += '<div class="card"><h2>Movimentações da competência</h2>' + (q.movLista.length ? '<div class="tab"><table><thead><tr><th>Dia</th><th class="tl">Movimentação</th><th class="tl">Colaborador</th><th class="tl">De</th><th class="tl">Para</th></tr></thead><tbody>' + q.movLista.map(x => '<tr' + (x.ajuste ? ' style="color:var(--tx3)"' : '') + '><td>' + dBr(x.d) + '</td><td class="tl">' + esc(x.tipo) + (x.ajuste ? ' <small>(ajuste)</small>' : '') + '</td><td class="tl">' + esc(x.nome) + '</td><td class="tl">' + esc(x.de) + '</td><td class="tl">' + esc(x.para) + '</td></tr>').join('') + '</tbody></table></div>' : '<div class="nada">Nenhuma movimentação registrada.</div>') + '<div class="nota">Feitas pelo app (perfil RH).</div></div></div>';
+  box.innerHTML = h;
+}
+function rPonto(box, r) {
+  const p = r.ponto;
+  let h = '<div class="kpis">' + kpiH('Batidas completas', p.aderencia == null ? '—' : pct(p.aderencia), '<small>' + nf(p.completas) + ' de ' + nf(p.dias) + ' dias úteis medidos</small>', p.aderencia != null && p.aderencia < 0.9) +
+    kpiH('Dias sem batida', nf(p.semBatida), '<small>dia útil, sem folga/abono</small>', p.semBatida > 0) + kpiH('Batidas ímpares', nf(p.impares), '<small>esqueceu uma marcação</small>') +
+    kpiH('HE no ponto × lançada', hh(p.heHoras) + ' / ' + hh(r.kpi.he), '<small>Pontomais / app</small>') +
+    kpiH('Último dia sincronizado', p.ultimoDia ? dBr(p.ultimoDia) : '—', '<small>Pontomais</small>', r.aberta && p.ultimoDia && p.ultimoDia < r.ate) + '</div>';
+  if (!p.dias) h += '<div class="card nada">Sem batidas do Pontomais nesta competência. A integração começou em 06/12/2026.</div>';
+  else {
+    h += '<div class="card"><h2>Batidas por equipe</h2><div class="sub">Equipe do colaborador no dia (cadastro do app). Ordenado da pior para a melhor.</div><div class="tab"><table><thead><tr><th>Equipe</th><th>Dias medidos</th><th>Completas</th><th>Ímpares</th><th>Sem batida</th><th>% completas</th></tr></thead><tbody>' +
+      p.porEquipe.map(e => '<tr><td><b>' + esc(e.equipe) + '</b></td><td>' + nf(e.dias) + '</td><td>' + nf(e.completas) + '</td><td>' + nf(e.impares) + '</td><td>' + nf(e.semBatida) + '</td><td><span class="' + (e.aderencia < 0.9 ? 'ruim' : 'bom') + '">' + pct(e.aderencia) + '</span></td></tr>').join('') + '</tbody></table></div></div>';
+    h += '<div class="grade2"><div class="card"><h2>Quem mais deixa de bater</h2>' + (p.pendentes.length ? '<div class="tab"><table><thead><tr><th>Colaborador</th><th class="tl">Equipe</th><th>Sem batida</th><th>Ímpares</th></tr></thead><tbody>' + p.pendentes.map(x => '<tr><td>' + esc(x.nome) + '</td><td class="tl">' + esc(x.equipe) + '</td><td>' + nf(x.semBatida) + '</td><td>' + nf(x.impares) + '</td></tr>').join('') + '</tbody></table></div>' : '<div class="nada">✓ Todos batendo o ponto.</div>') + '</div>';
+    h += '<div class="card"><h2>Chamada × ponto</h2><div class="sub">Divergências que mudam a folha.</div>';
+    h += '<p style="margin:0 0 6px"><b>Falta lançada, mas com batida no ponto:</b> ' + (p.faltaComBatida.length ? '' : 'nenhuma.') + '</p>' + (p.faltaComBatida.length ? '<div class="chips">' + p.faltaComBatida.map(x => '<span>' + esc(x.nome.split(' ').slice(0, 2).join(' ')) + ' · ' + dBr(x.d) + '</span>').join('') + '</div>' : '');
+    h += '<p style="margin:14px 0 6px"><b>Sem batida e sem falta na chamada:</b> ' + (p.semBatidaSemFaltaTotal ? p.semBatidaSemFaltaTotal + ' caso(s)' : 'nenhum.') + '</p>' + (p.semBatidaSemFalta.length ? '<div class="chips">' + p.semBatidaSemFalta.map(x => '<span>' + esc(x.nome.split(' ').slice(0, 2).join(' ')) + ' · ' + dBr(x.d) + '</span>').join('') + '</div>' : '');
+    h += '<div class="nota">Só conta dia em que a equipe fez a chamada no app.</div></div></div>';
+  }
+  if (p.semVinculo.length) h += '<div class="card"><h2>Ativos sem vínculo com o Pontomais</h2><div class="sub">Sem o vínculo, as batidas dessas pessoas não entram no painel. Ajuste na aba PONTO_VINCULO.</div><div class="chips">' + p.semVinculo.map(n => '<span>' + esc(n) + '</span>').join('') + '</div></div>';
+  box.innerHTML = h;
+}
+function rCham(box, r) {
+  const c = r.chamada;
+  let h = '<div class="kpis">' + kpiH('Chamadas feitas', c.adesao == null ? '—' : pct(c.adesao, 0), '<small>' + nf(c.feitas) + ' de ' + nf(c.esperadas) + ' esperadas</small>', c.adesao != null && c.adesao < 0.9) +
+    kpiH('Dias úteis cobrados', nf(c.diasUteis), '<small>desde ' + dBr(c.desde) + '</small>') + kpiH('Enviadas com atraso', nf(c.atrasadas), '<small>no dia seguinte ou depois</small>', c.atrasadas > 0) + '</div>';
+  h += '<div class="card"><h2>Chamada por equipe</h2><div class="sub">Cada equipe de campo deve enviar a chamada todo dia útil. A equipe Milan não entra na cobrança.</div><div class="tab"><table><thead><tr><th>Equipe</th><th class="tl">Encarregado</th><th>Feitas</th><th>Esperadas</th><th>% feitas</th><th>Com atraso</th><th>Última chamada</th></tr></thead><tbody>';
+  r.porEquipe.forEach(e => {
+    const p = e.chamadasEsperadas ? Math.min(1, e.chamadasFeitas / e.chamadasEsperadas) : null;
+    h += '<tr><td><b>' + esc(e.equipe) + '</b></td><td class="tl">' + esc(e.encarregado || '—') + '</td><td>' + nf(e.chamadasFeitas) + '</td><td>' + (e.chamadasEsperadas ? nf(e.chamadasEsperadas) : '<span class="nd">—</span>') + '</td><td>' + (p == null ? '—' : '<span class="' + (p < 0.9 ? 'ruim' : 'bom') + '">' + pct(p, 0) + '</span>') + '</td><td>' + (e.chamadasAtraso ? '<span class="tag aviso">' + e.chamadasAtraso + '</span>' : '0') + '</td><td>' + (e.ultimaChamada ? dBr(e.ultimaChamada) : '<span class="nd">nunca</span>') + '</td></tr>';
+  });
+  h += '</tbody></table></div><div class="nota">A data de início da cobrança fica na aba RH_PAINEL_PARAM (“Chamada obrigatória desde”).</div></div>';
+  box.innerHTML = h;
 }
 
 /* ---------------- início ---------------- */
