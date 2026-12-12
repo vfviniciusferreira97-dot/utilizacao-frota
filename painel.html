@@ -815,6 +815,7 @@ $('versao').textContent = 'Migrar Soluções · ' + VERSAO;
 if (LS.get('pn_usu', '')) $('lUsu').value = LS.get('pn_usu', '');
 try { localStorage.setItem('migrar_modulo', 'painel'); } catch (e) {}
 telas(); carregar();
+if (sess.token) api({ acao: 'eu' }).then(j => { if (j && j.ok && JSON.stringify(j.perfis || {}) !== JSON.stringify(sess.perfis)) { sess.perfis = j.perfis || {}; LS.set('pn_perfis', JSON.stringify(sess.perfis)); telas(); carregar(); } }).catch(() => {});
 if ('serviceWorker' in navigator && location.protocol.indexOf('http') === 0) navigator.serviceWorker.register('sw.js').catch(() => {});
 </script>
 </body>
