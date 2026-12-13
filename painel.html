@@ -196,7 +196,7 @@
 
 <script>
 const SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbyKQmd-Ljy8RWci2Cp4vw-U2TDwyIha-HFq5Ax9_nouhrBW_L8EoV9VctYPqfemmaEK/exec';
-const VERSAO = 'Painel v1.3';
+const VERSAO = 'Painel v1.4';
 const $ = id => document.getElementById(id);
 const LS = { get(k, d) { try { const v = localStorage.getItem(k); return v === null ? d : v; } catch (e) { return d; } },
              set(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }, del(k) { try { localStorage.removeItem(k); } catch (e) {} } };
@@ -282,7 +282,7 @@ async function carregarFrota(forcar) {
   } catch (e) { $('frotaCorpo').innerHTML = '<div class="card carreg">' + esc(navigator.onLine ? e.message : 'Sem internet. O painel precisa de sinal.') + '</div>'; }
 }
 $('mes').onchange = () => { mesSel = $('mes').value; carregarFrota(); };
-$('atualizar').onclick = () => { dadosFrota = {}; ctrl = null; rhDados = {}; carregar(true); };
+$('atualizar').onclick = () => { dadosFrota = {}; ctrl = null; rhDados = {}; rhFolha = {}; carregar(true); };
 
 /* ---------------- desenho: frota ---------------- */
 function delta(a, b, menorMelhor) {
@@ -379,7 +379,7 @@ function barrasEquipe(eqs) {
 function barrasSimples(box, itens, fmt, vazio) {
   if (!itens.length) { box.innerHTML = '<div class="nada">' + esc(vazio) + '</div>'; return; }
   const max = Math.max(...itens.map(i => i.v), 1);
-  box.innerHTML = '<div class="hb">' + itens.map(i => '<div class="nm" title="' + esc(i.nm) + '">' + esc(i.nm) + '</div><div class="tr"><i style="width:' + (i.v / max * 100) + '%"></i></div><div class="vl">' + fmt(i.v) + '</div>').join('') + '</div>';
+  box.innerHTML = '<div class="hb">' + itens.map(i => '<div class="nm" title="' + esc(i.nm) + '">' + esc(i.nm) + '</div><div class="tr"' + (i.tip ? ' title="' + esc(i.tip) + '"' : '') + '><i style="width:' + (i.v / max * 100) + '%"></i></div><div class="vl">' + fmt(i.v) + '</div>').join('') + '</div>';
 }
 const COLV = [
   ['id', 'Veículo'], ['litros', 'Litros'], ['valor', 'R$ comb.'], ['consumo', 'Consumo no mês'], ['hist', 'Histórico'], ['desvio', 'Vs histórico'],
@@ -642,7 +642,7 @@ function barrasSimplesSinal(box, itens) {
 
 /* ================= RH ================= */
 let rhDados = {}, rhComp = '', rhSub = LS.get('pn_rsub', 'resumo');
-const RSUBS = [['resumo', 'Resumo'], ['aus', 'Faltas e atestados'], ['he', 'Horas extras'], ['quadro', 'Quadro de pessoal'], ['ponto', 'Ponto'], ['cham', 'Chamada diária']];
+const RSUBS = [['resumo', 'Resumo'], ['aus', 'Faltas e atestados'], ['he', 'Horas extras'], ['quadro', 'Quadro de pessoal'], ['ponto', 'Ponto'], ['cham', 'Chamada diária'], ['folha', 'Folha de pagamento']];
 const dBr = s => s ? s.slice(8, 10) + '/' + s.slice(5, 7) : '';
 const hh = v => v == null ? '—' : nf(v, v % 1 ? 1 : 0) + ' h';
 async function carregarRh(forcar) {
@@ -660,13 +660,14 @@ async function carregarRh(forcar) {
 function desenharRh(r) {
   $('gerado').textContent = 'RH · dados de ' + r.geradoEm + (r.fonte === 'Excel' ? ' · competência do grupo de WhatsApp (Excel)' : '');
   let h = '<div class="subabas">' + RSUBS.map(s => '<button data-s="' + s[0] + '"' + (s[0] === rhSub ? ' class="sel"' : '') + '>' + s[1] + '</button>').join('') + '</div>';
-  h += '<div class="barra2"><label>Competência <select id="rMes">' + (r.comps || [r.comp]).map(c => '<option value="' + c + '"' + (c === r.comp ? ' selected' : '') + '>' + nomeMes(c) + '</option>').join('') + '</select></label>' +
+  if (rhSub !== 'folha') h += '<div class="barra2"><label>Competência <select id="rMes">' + (r.comps || [r.comp]).map(c => '<option value="' + c + '"' + (c === r.comp ? ' selected' : '') + '>' + nomeMes(c) + '</option>').join('') + '</select></label>' +
     '<span class="nota" style="margin:0">' + dBr(r.ini) + ' a ' + dBr(r.fim) + (r.aberta ? ' · em aberto, dados até ' + dBr(r.ate) : ' · fechada') + ' · ' + r.diasUteis + ' dias úteis</span></div>';
   h += '<div id="rSub"></div>';
   $('rhCorpo').innerHTML = h;
   $('rhCorpo').querySelectorAll('.subabas button').forEach(b => b.onclick = () => { rhSub = b.dataset.s; LS.set('pn_rsub', rhSub); desenharRh(r); });
-  $('rMes').onchange = () => { rhComp = $('rMes').value; carregarRh(); };
+  if ($('rMes')) $('rMes').onchange = () => { rhComp = $('rMes').value; carregarRh(); };
   const box = $('rSub');
+  if (rhSub === 'folha') { $('gerado').textContent = 'RH · folha de pagamento (extratos da contabilidade)'; return rFolha(box); }
   try { ({ resumo: rResumo, aus: rAus, he: rHe, quadro: rQuadro, ponto: rPonto, cham: rCham }[rhSub] || rResumo)(box, r); }
   catch (e) { box.innerHTML = '<div class="card">Não consegui montar esta parte: ' + esc(e.message) + '</div>'; }
 }
@@ -705,7 +706,7 @@ function rResumo(box, r) {
   rBarras($('gRhe'), r.evolucao.map(x => ({ rot: nomeMes(x.comp), v: x.he, parcial: x.parcial, tip: nomeMes(x.comp) + (x.parcial ? ' (parcial)' : '') + '\n' + hh(x.he) + ' de hora extra' })), 'h');
 }
 /* barras verticais por competência (1 ou 2 séries lado a lado) */
-function rBarras(box, itens, un) {
+function rBarras(box, itens, un, compacto) {
   if (!itens.length) { box.innerHTML = '<div class="nada">Sem dados.</div>'; return; }
   const W = Math.max(300, box.clientWidth || 480), H = 190, pl = 40, pb = 24, pt = 16, pr = 4, dois = itens.some(i => i.v2 != null);
   const max = Math.max(1, ...itens.map(i => Math.max(i.v || 0, i.v2 || 0))), passo = escalaPasso(max), topo = Math.ceil(max / passo) * passo;
@@ -718,7 +719,7 @@ function rBarras(box, itens, un) {
     s += '<g data-t="' + esc(it.tip || '') + '"><rect class="hit" x="' + (pl + gw * i) + '" y="' + pt + '" width="' + gw + '" height="' + (H - pt - pb) + '"/>';
     if (it.v > 0) s += '<path class="bar"' + op + ' d="' + barPath(x1, H - pb, bw, Math.max(H - pb - y(it.v), 1)) + '"/>';
     if (dois && it.v2 > 0) s += '<path class="bar" style="fill:var(--serie2)' + (it.parcial ? ';opacity:.55' : '') + '" d="' + barPath(cx + 1, H - pb, bw, Math.max(H - pb - y(it.v2), 1)) + '"/>';
-    s += '<text class="v" x="' + (dois ? x1 + bw / 2 : cx) + '" y="' + (y(it.v || 0) - 4) + '" text-anchor="middle">' + (it.v ? nf(it.v) : '') + '</text>';
+    s += '<text class="v" x="' + (dois ? x1 + bw / 2 : cx) + '" y="' + (y(it.v || 0) - 4) + '" text-anchor="middle">' + (it.v ? (compacto ? curto(Math.round(it.v)) : nf(it.v)) : '') + '</text>';
     s += '</g><text x="' + cx + '" y="' + (H - 6) + '" text-anchor="middle">' + esc(it.rot) + '</text>';
   });
   s += '<line class="base" x1="' + pl + '" x2="' + (W - pr) + '" y1="' + (H - pb) + '" y2="' + (H - pb) + '"/></svg>';
@@ -809,6 +810,68 @@ function rCham(box, r) {
   h += '</tbody></table></div><div class="nota">A data de início da cobrança fica na aba RH_PAINEL_PARAM (“Chamada obrigatória desde”).</div></div>';
   box.innerHTML = h;
 }
+
+/* ---------- RH · folha de pagamento (extratos da contabilidade) ---------- */
+let rhFolha = {}, rhFolhaComp = '';
+async function rFolha(box) {
+  const k = rhFolhaComp || 'ult';
+  if (rhFolha[k]) return rFolhaDesenhar(box, rhFolha[k]);
+  box.innerHTML = '<div class="carreg">Carregando a folha…</div>';
+  try {
+    const j = await api({ acao: 'rhFolha', mes: rhFolhaComp });
+    if (!j.ok) throw new Error(j.msg);
+    rhFolha[k] = j.folha; rhFolha[j.folha.comp] = j.folha;
+    rFolhaDesenhar(box, j.folha);
+  } catch (e) { box.innerHTML = '<div class="card carreg">' + esc(e.message) + '</div>'; }
+}
+function rFolhaDesenhar(box, f) {
+  if (f.vazio) { box.innerHTML = '<div class="card nada">Nenhuma folha carregada ainda.</div>'; return; }
+  const r = f.r, a = f.ra, he = r.heh60 + r.heh100;
+  const quando = a ? nomeMes(a.comp) + (f.mesesEntre > 1 ? ' (mês anterior sem folha)' : '') : '';
+  const dl = (x, y, menor) => {
+    if (!a || !y) return '<small>' + (a ? 'sem valor em ' + nomeMes(a.comp) : 'primeira folha carregada') + '</small>';
+    const d = (x - y) / y * 100, n = Math.round(d); if (!n) return '<small><i>=</i> igual a ' + quando + '</small>';
+    return '<small><i style="color:' + ((menor ? d < 0 : d > 0) ? 'var(--bom)' : 'var(--serio)') + '">' + (d > 0 ? '▲ ' : '▼ ') + Math.abs(n) + '%</i> vs ' + quando + '</small>';
+  };
+  let h = '<div class="barra2"><label>Folha de <select id="fMes">' + f.comps.map(c => '<option value="' + c + '"' + (c === f.comp ? ' selected' : '') + '>' + nomeMes(c) + '</option>').join('') + '</select></label>' +
+    '<span class="nota" style="margin:0">Extrato mensal da contabilidade · ' + esc(r.arquivo) + '</span></div>';
+  h += '<div class="kpis">';
+  h += kpiH('Custo da folha', brl(r.custo), dl(r.custo, a && a.custo, true));
+  h += kpiH('Horas extras', brl(r.he), '<small>' + hh(prhR(he)) + ' · ' + pct(r.proventos ? r.he / r.proventos : 0) + ' dos proventos</small>', r.proventos && r.he / r.proventos > 0.15);
+  h += kpiH('Prêmio e bonificação', brl(r.premio), dl(r.premio, a && a.premio, true));
+  h += kpiH('Faltas descontadas', nf(r.faltasD) + ' dias', '<small>+ ' + nf(r.dsrD) + ' DSR · ' + brl(r.faltasR + r.dsrR) + ' descontados</small>');
+  h += kpiH('Rescisões', brl(r.resc), '<small>' + nf(r.demitidos) + ' desligamento(s) · ' + nf(r.admissoes) + ' admissão(ões)</small>');
+  h += kpiH('Custo médio por pessoa', brl(r.empregados ? r.custo / r.empregados : 0), '<small>' + nf(r.empregados) + ' na folha · ' + nf(r.trabalhando) + ' trabalhando</small>');
+  h += '</div><div class="nota" style="margin:-6px 2px 14px">Custo da folha = proventos + INSS patronal (empresa, RAT, terceiros e pró-labore) + FGTS, inclusive rescisório. Não inclui alimentação, alojamento, transporte e benefícios pagos fora da folha.' +
+    (f.faltantes.length ? ' Sem extrato carregado: ' + f.faltantes.map(nomeMes).join(', ') + '.' : '') + '</div>';
+  h += '<div class="grade2"><div class="card"><h2>Custo da folha por mês</h2><div class="sub">Proventos e encargos.</div><div class="leg"><span><i style="background:var(--serie)"></i>Proventos</span><span><i style="background:var(--serie2)"></i>Encargos</span></div><div class="graf" id="gFcusto"></div></div>';
+  h += '<div class="card"><h2>Horas extras por mês</h2><div class="sub">Valor pago (60%, 100% e reflexo no DSR).</div><div class="graf" id="gFhe"></div></div></div>';
+  h += '<div class="card"><h2>Composição da folha</h2><div class="sub">Valores pagos na competência. Toque no mês para abrir o detalhe.</div><div class="tab"><table class="comp"><thead><tr><th class="tl">Item</th>' +
+    f.composicao.map(c => '<th' + (c.comp === f.comp ? ' style="color:var(--tx)"' : '') + '><a href="#" data-c="' + c.comp + '" style="color:inherit">' + nomeMes(c.comp) + '</a></th>').join('') + '</tr></thead><tbody>';
+  const linhas = [['Salários', 'salario'], ['Horas extras', 'he'], ['Prêmio e bonificação', 'premio'], ['Ajuda de custo', 'ajuda'], ['Periculosidade', 'peric'], ['Férias', 'feriasR'],
+    ['Rescisões', 'resc'], ['Afastamento (doença)', 'afast'], ['Outros', 'outros'], ['Proventos', 'proventos', 1], ['INSS patronal', 'inss'], ['FGTS', 'fgts'], ['Custo da folha', 'custo', 1]];
+  linhas.forEach(l => { h += '<tr' + (l[2] ? ' class="res"' : '') + '><td class="tl">' + l[0] + '</td>' + f.composicao.map(c => '<td>' + curto(c[l[1]]) + '</td>').join('') + '</tr>'; });
+  h += '<tr><td class="tl">Empregados</td>' + f.composicao.map(c => '<td>' + nf(c.empregados) + '</td>').join('') + '</tr>';
+  h += '<tr><td class="tl">Horas extras (h)</td>' + f.composicao.map(c => '<td>' + nf(Math.round(c.heh60 + c.heh100)) + '</td>').join('') + '</tr>';
+  h += '<tr><td class="tl">Faltas (dias)</td>' + f.composicao.map(c => '<td>' + nf(c.faltasD) + '</td>').join('') + '</tr>';
+  h += '</tbody></table></div><div class="nota">Valores em reais, arredondados (mil = milhares).</div></div>';
+  h += '<div class="grade2"><div class="card"><h2>Por contrato</h2><div class="sub">Serviço (tomador) informado no extrato.</div><div class="tab"><table><thead><tr><th class="tl">Contrato</th><th>Pessoas</th><th>Proventos</th><th>Horas extras</th><th>Prêmio</th><th>Faltas</th></tr></thead><tbody>' +
+    f.porServico.map(s => '<tr><td class="tl"><b>' + esc(s.nome) + '</b></td><td>' + nf(s.pessoas) + '</td><td>' + brl(s.prov) + '</td><td>' + brl(s.he) + '<br><small>' + hh(s.heh) + '</small></td><td>' + brl(s.premio) + '</td><td>' + nf(s.faltasD) + '</td></tr>').join('') + '</tbody></table></div></div>';
+  h += '<div class="card"><h2>Quem mais recebeu hora extra</h2><div id="gFtop"></div></div></div>';
+  if (f.porEquipe.length > 1) h += '<div class="card"><h2>Por equipe do app</h2><div class="sub">Pelo cadastro atual do app; quem saiu ou não está no cadastro fica em “Fora do quadro atual”.</div><div class="tab"><table><thead><tr><th class="tl">Equipe</th><th>Pessoas</th><th>Proventos</th><th>Horas extras</th><th>Horas</th><th>Faltas</th></tr></thead><tbody>' +
+    f.porEquipe.map(s => '<tr><td class="tl"><b>' + esc(s.nome) + '</b></td><td>' + nf(s.pessoas) + '</td><td>' + brl(s.prov) + '</td><td>' + brl(s.he) + '</td><td>' + hh(s.heh) + '</td><td>' + nf(s.faltasD) + '</td></tr>').join('') + '</tbody></table></div></div>';
+  h += '<div class="grade2"><div class="card"><h2>Faltas descontadas</h2>' + (f.faltas.length ? '<div class="tab"><table><thead><tr><th class="tl">Colaborador</th><th class="tl">Equipe</th><th>Dias</th><th>DSR</th><th>Desconto</th></tr></thead><tbody>' +
+    f.faltas.map(x => '<tr><td class="tl">' + esc(x.nome) + '</td><td class="tl">' + esc(x.equipe || '—') + '</td><td>' + (x.dias >= 3 ? '<span class="tag serio">' + nf(x.dias) + '</span>' : nf(x.dias)) + '</td><td>' + nf(x.dsr) + '</td><td>' + brl(x.desc) + '</td></tr>').join('') + '</tbody></table></div>' : '<div class="nada">Nenhuma falta descontada.</div>') + '</div>';
+  h += '<div class="card"><h2>Desligamentos no mês</h2>' + (f.desligados.length ? '<div class="tab"><table><thead><tr><th class="tl">Colaborador</th><th class="tl">Cargo</th><th>Verbas rescisórias</th></tr></thead><tbody>' +
+    f.desligados.map(x => '<tr><td class="tl">' + esc(x.nome) + '</td><td class="tl">' + esc(x.cargo) + '</td><td>' + brl(x.resc) + '</td></tr>').join('') + '</tbody></table></div>' : '<div class="nada">Nenhum desligamento.</div>') + '</div></div>';
+  box.innerHTML = h;
+  $('fMes').onchange = () => { rhFolhaComp = $('fMes').value; rFolha(box); };
+  box.querySelectorAll('a[data-c]').forEach(x => x.onclick = ev => { ev.preventDefault(); rhFolhaComp = x.dataset.c; rFolha(box); });
+  rBarras($('gFcusto'), f.evolucao.map(x => ({ rot: nomeMes(x.comp).slice(0, 3), v: x.proventos, v2: x.encargos, parcial: x.comp !== f.comp, tip: nomeMes(x.comp) + '\nCusto ' + brl(x.custo) + '\nProventos ' + brl(x.proventos) + '\nEncargos ' + brl(x.encargos) + '\n' + nf(x.empregados) + ' empregados' })), 'R$', true);
+  rBarras($('gFhe'), f.evolucao.map(x => ({ rot: nomeMes(x.comp).slice(0, 3), v: x.he, parcial: x.comp !== f.comp, tip: nomeMes(x.comp) + '\n' + brl(x.he) + '\n' + hh(x.heh) })), 'R$', true);
+  barrasSimples($('gFtop'), f.topHe.map(x => ({ nm: x.nome, v: x.he, tip: x.cargo + ' · ' + hh(x.heh) })), brl, 'Nenhuma hora extra na folha.');
+}
+const prhR = v => Math.round(v * 10) / 10;
 
 /* ---------------- início ---------------- */
 $('versao').textContent = 'Migrar Soluções · ' + VERSAO;
