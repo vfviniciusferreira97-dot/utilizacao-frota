@@ -196,7 +196,7 @@
 
 <script>
 const SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbyKQmd-Ljy8RWci2Cp4vw-U2TDwyIha-HFq5Ax9_nouhrBW_L8EoV9VctYPqfemmaEK/exec';
-const VERSAO = 'Painel v1.7';
+const VERSAO = 'Painel v1.8';
 const $ = id => document.getElementById(id);
 const LS = { get(k, d) { try { const v = localStorage.getItem(k); return v === null ? d : v; } catch (e) { return d; } },
              set(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }, del(k) { try { localStorage.removeItem(k); } catch (e) {} } };
@@ -939,11 +939,12 @@ async function rMarmitas(box) {
 function rMarDesenhar(box, m) {
   const k = m.kpi;
   let h = '<div class="barra2"><label>Competência <select id="mrMes">' + (m.comps || [m.comp]).map(c => '<option value="' + c + '"' + (c === m.comp ? ' selected' : '') + '>' + nomeMes(c) + '</option>').join('') + '</select></label>' +
-    '<span class="nota" style="margin:0">' + dBr(m.ini) + ' a ' + dBr(m.fim) + ' · almoço ' + brl(m.precoAlmoco) + ' · jantar ' + brl(m.precoJantar) + (m.precoCafe ? ' · café ' + brl(m.precoCafe) : ' · café sem preço (preencher em RH_PAINEL_PARAM)') + '</span></div>';
+    '<span class="nota" style="margin:0">' + dBr(m.ini) + ' a ' + dBr(m.fim) + ' · almoço ' + brl(m.precoAlmoco) + ' · jantar ' + brl(m.precoJantar) + (m.precoCafe ? ' · café ' + brl(m.precoCafe) : ' · café sem preço') + (m.precoLanche ? ' · lanche ' + brl(m.precoLanche) : ' · lanche sem preço (preencher em RH_PAINEL_PARAM)') + '</span></div>';
   h += '<div class="kpis">';
   const cafe = m.porRef['Café da manhã'] || { marmitas: 0, valor: 0 };
   h += kpiH('Marmitas pedidas', nf(m.porRef['Almoço'].marmitas + m.porRef['Jantar'].marmitas), '<small>' + nf(m.porRef['Almoço'].marmitas) + ' almoço · ' + nf(m.porRef['Jantar'].marmitas) + ' jantar</small>');
-  h += kpiH('Cafés da manhã', nf(cafe.marmitas), '<small>' + (m.precoCafe ? brl(cafe.valor) : 'sem preço cadastrado') + '</small>');
+  const lanche = m.porRef['Lanche'] || { marmitas: 0, valor: 0 };
+  h += kpiH('Cafés e lanches', nf(cafe.marmitas + lanche.marmitas), '<small>' + nf(cafe.marmitas) + ' cafés · ' + nf(lanche.marmitas) + ' lanches' + (m.precoLanche ? '' : ' (lanche sem preço)') + '</small>');
   h += kpiH('Valor dos pedidos', brl(k.valor), '<small>' + nf(k.pedidos) + ' pedido(s) no app</small>');
   h += kpiH('Pedidos acima dos presentes', nf(k.acima), '<small>tolerância ' + nf(m.tolerancia) + ' por equipe/dia</small>', k.acima > 0);
   h += kpiH('Extras', nf(k.extras), '<small>motoristas e apoio de outras equipes</small>');
