@@ -196,7 +196,7 @@
 
 <script>
 const SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbyKQmd-Ljy8RWci2Cp4vw-U2TDwyIha-HFq5Ax9_nouhrBW_L8EoV9VctYPqfemmaEK/exec';
-const VERSAO = 'Painel v1.4';
+const VERSAO = 'Painel v1.5';
 const $ = id => document.getElementById(id);
 const LS = { get(k, d) { try { const v = localStorage.getItem(k); return v === null ? d : v; } catch (e) { return d; } },
              set(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }, del(k) { try { localStorage.removeItem(k); } catch (e) {} } };
@@ -282,7 +282,7 @@ async function carregarFrota(forcar) {
   } catch (e) { $('frotaCorpo').innerHTML = '<div class="card carreg">' + esc(navigator.onLine ? e.message : 'Sem internet. O painel precisa de sinal.') + '</div>'; }
 }
 $('mes').onchange = () => { mesSel = $('mes').value; carregarFrota(); };
-$('atualizar').onclick = () => { dadosFrota = {}; ctrl = null; rhDados = {}; rhFolha = {}; carregar(true); };
+$('atualizar').onclick = () => { dadosFrota = {}; ctrl = null; rhDados = {}; rhFolha = {}; rhPc = {}; rhMar = {}; carregar(true); };
 
 /* ---------------- desenho: frota ---------------- */
 function delta(a, b, menorMelhor) {
@@ -642,7 +642,7 @@ function barrasSimplesSinal(box, itens) {
 
 /* ================= RH ================= */
 let rhDados = {}, rhComp = '', rhSub = LS.get('pn_rsub', 'resumo');
-const RSUBS = [['resumo', 'Resumo'], ['aus', 'Faltas e atestados'], ['he', 'Horas extras'], ['quadro', 'Quadro de pessoal'], ['ponto', 'Ponto'], ['cham', 'Chamada diária'], ['folha', 'Folha de pagamento']];
+const RSUBS = [['resumo', 'Resumo'], ['aus', 'Faltas e atestados'], ['he', 'Horas extras'], ['quadro', 'Quadro de pessoal'], ['ponto', 'Ponto'], ['cham', 'Chamada diária'], ['mar', 'Marmitas'], ['folha', 'Folha de pagamento'], ['pc', 'Custo por pessoa']];
 const dBr = s => s ? s.slice(8, 10) + '/' + s.slice(5, 7) : '';
 const hh = v => v == null ? '—' : nf(v, v % 1 ? 1 : 0) + ' h';
 async function carregarRh(forcar) {
@@ -660,7 +660,7 @@ async function carregarRh(forcar) {
 function desenharRh(r) {
   $('gerado').textContent = 'RH · dados de ' + r.geradoEm + (r.fonte === 'Excel' ? ' · competência do grupo de WhatsApp (Excel)' : '');
   let h = '<div class="subabas">' + RSUBS.map(s => '<button data-s="' + s[0] + '"' + (s[0] === rhSub ? ' class="sel"' : '') + '>' + s[1] + '</button>').join('') + '</div>';
-  if (rhSub !== 'folha') h += '<div class="barra2"><label>Competência <select id="rMes">' + (r.comps || [r.comp]).map(c => '<option value="' + c + '"' + (c === r.comp ? ' selected' : '') + '>' + nomeMes(c) + '</option>').join('') + '</select></label>' +
+  if (['folha', 'pc', 'mar'].indexOf(rhSub) < 0) h += '<div class="barra2"><label>Competência <select id="rMes">' + (r.comps || [r.comp]).map(c => '<option value="' + c + '"' + (c === r.comp ? ' selected' : '') + '>' + nomeMes(c) + '</option>').join('') + '</select></label>' +
     '<span class="nota" style="margin:0">' + dBr(r.ini) + ' a ' + dBr(r.fim) + (r.aberta ? ' · em aberto, dados até ' + dBr(r.ate) : ' · fechada') + ' · ' + r.diasUteis + ' dias úteis</span></div>';
   h += '<div id="rSub"></div>';
   $('rhCorpo').innerHTML = h;
@@ -668,6 +668,8 @@ function desenharRh(r) {
   if ($('rMes')) $('rMes').onchange = () => { rhComp = $('rMes').value; carregarRh(); };
   const box = $('rSub');
   if (rhSub === 'folha') { $('gerado').textContent = 'RH · folha de pagamento (extratos da contabilidade)'; return rFolha(box); }
+  if (rhSub === 'pc') { $('gerado').textContent = 'RH · custo por pessoa (folha + controladoria)'; return rPerCapita(box); }
+  if (rhSub === 'mar') { $('gerado').textContent = 'RH · marmitas (pedidos do app)'; return rMarmitas(box); }
   try { ({ resumo: rResumo, aus: rAus, he: rHe, quadro: rQuadro, ponto: rPonto, cham: rCham }[rhSub] || rResumo)(box, r); }
   catch (e) { box.innerHTML = '<div class="card">Não consegui montar esta parte: ' + esc(e.message) + '</div>'; }
 }
@@ -872,6 +874,93 @@ function rFolhaDesenhar(box, f) {
   barrasSimples($('gFtop'), f.topHe.map(x => ({ nm: x.nome, v: x.he, tip: x.cargo + ' · ' + hh(x.heh) })), brl, 'Nenhuma hora extra na folha.');
 }
 const prhR = v => Math.round(v * 10) / 10;
+
+/* ---------- RH · custo por pessoa (folha + DRE da controladoria) ---------- */
+let rhPc = {}, rhPcComp = '';
+async function rPerCapita(box) {
+  const k = rhPcComp || 'ult';
+  if (rhPc[k]) return rPcDesenhar(box, rhPc[k]);
+  box.innerHTML = '<div class="carreg">Carregando o custo por pessoa…</div>';
+  try {
+    const j = await api({ acao: 'rhPerCapita', mes: rhPcComp });
+    if (!j.ok) throw new Error(j.msg);
+    rhPc[k] = j.pc; if (j.pc.comp) rhPc[j.pc.comp] = j.pc;
+    rPcDesenhar(box, j.pc);
+  } catch (e) { box.innerHTML = '<div class="card carreg">' + esc(e.message) + '</div>'; }
+}
+function rPcDesenhar(box, f) {
+  if (f.vazio) { box.innerHTML = '<div class="card nada">Carregue a folha e publique a controladoria para ver o custo por pessoa.</div>'; return; }
+  const s = f.sel, a = f.ant, pp = s.pp;
+  const dl = (x, y) => {
+    if (!a || y == null || !y || x == null) return '<small>' + (a ? 'sem valor em ' + nomeMes(a.comp) : 'sem mês anterior') + '</small>';
+    const d = (x - y) / y * 100, n = Math.round(d); if (!n) return '<small><i>=</i> igual a ' + nomeMes(a.comp) + '</small>';
+    return '<small><i style="color:' + (d < 0 ? 'var(--bom)' : 'var(--serio)') + '">' + (d > 0 ? '▲ ' : '▼ ') + Math.abs(n) + '%</i> vs ' + nomeMes(a.comp) + '</small>';
+  };
+  let h = '<div class="barra2"><label>Mês <select id="pcMes">' + f.meses.slice().reverse().map(m => '<option value="' + m.comp + '"' + (m.comp === f.comp ? ' selected' : '') + '>' + nomeMes(m.comp) + (m.comDre ? '' : ' (só folha)') + '</option>').join('') + '</select></label>' +
+    '<span class="nota" style="margin:0">' + nf(s.pessoas) + ' pessoas trabalhando no fechamento da folha' + (f.publicadoEm ? ' · DRE publicado em ' + esc(f.publicadoEm) : '') + '</span></div>';
+  h += '<div class="kpis">';
+  h += kpiH('Custo total por pessoa', s.comDre ? brl(pp.total) : '—', s.comDre ? dl(pp.total, a && a.pp.total) : '<small>DRE do mês ainda não fechado</small>');
+  h += kpiH('Folha por pessoa', brl(pp.folha), dl(pp.folha, a && a.pp.folha));
+  h += kpiH('Horas extras por pessoa', brl(pp.he), '<small>' + hh(prhR(pp.heh)) + ' por pessoa · </small>' + dl(pp.he, a && a.pp.he));
+  h += kpiH('Alimentação por pessoa', pp.alimentacao == null ? '—' : brl(pp.alimentacao + (pp.alelo || 0)), pp.alimentacao == null ? '<small>sem DRE</small>' : '<small>marmita ' + brl(pp.alimentacao) + ' + Alelo ' + brl(pp.alelo || 0) + '</small>');
+  h += kpiH('Hospedagem por pessoa', pp.hospedagem == null ? '—' : brl(pp.hospedagem), pp.hospedagem == null ? '<small>sem DRE</small>' : dl(pp.hospedagem, a && a.pp.hospedagem));
+  h += kpiH('Transporte por pessoa', pp.transporte == null ? '—' : brl(pp.transporte), '<small>locação de ônibus</small>');
+  h += '</div>';
+  if (s.comDre && s.pesoReceita != null) h += '<div class="nota" style="margin:-6px 2px 14px">Custo com pessoas = ' + pct(s.pesoReceita) + ' da receita bruta do mês (receita por pessoa: ' + brl(pp.receita) + ').</div>';
+  h += '<div class="grade2"><div class="card"><h2>Custo total por pessoa</h2><div class="sub">Folha + alimentação + Alelo + hospedagem + transporte + segurança/EPI.</div><div class="graf" id="gPcTot"></div></div>';
+  h += '<div class="card"><h2>Composição do custo por pessoa</h2><div class="sub">' + nomeMes(s.comp) + '</div><div id="gPcComp"></div></div></div>';
+  const its = f.itens.concat([['total', 'Custo total por pessoa', 1], ['heh', 'Horas extras (h) por pessoa'], ['receita', 'Receita bruta por pessoa']]);
+  h += '<div class="card"><h2>Mês a mês, por pessoa</h2><div class="sub">R$ por pessoa trabalhando. “—” = mês sem DRE fechado.</div><div class="tab"><table class="comp"><thead><tr><th class="tl">Item</th>' +
+    f.meses.map(m => '<th' + (m.comp === f.comp ? ' style="color:var(--tx)"' : '') + '>' + nomeMes(m.comp) + '</th>').join('') + '</tr></thead><tbody>';
+  its.forEach(it => { h += '<tr' + (it[2] ? ' class="res"' : '') + '><td class="tl">' + it[1] + '</td>' + f.meses.map(m => { const v = m.pp[it[0]]; return '<td>' + (v == null || (it[0] === 'total' && !m.comDre) ? '—' : it[0] === 'heh' ? nf(prhR(v)) : nf(Math.round(v))) + '</td>'; }).join('') + '</tr>'; });
+  h += '<tr><td class="tl">Pessoas trabalhando</td>' + f.meses.map(m => '<td>' + nf(m.pessoas) + '</td>').join('') + '</tr>';
+  h += '<tr><td class="tl">Custo com pessoas ÷ receita</td>' + f.meses.map(m => '<td>' + (m.pesoReceita == null ? '—' : pct(m.pesoReceita)) + '</td>').join('') + '</tr>';
+  h += '</tbody></table></div><div class="nota">Folha e horas extras: extratos da contabilidade (custo = proventos + INSS patronal + FGTS). Alimentação, Alelo, hospedagem, transporte e segurança: DRE da controladoria. Junho não tem folha carregada.</div></div>';
+  box.innerHTML = h;
+  $('pcMes').onchange = () => { rhPcComp = $('pcMes').value; rPerCapita(box); };
+  const ms = f.meses.filter(m => m.comDre);
+  rBarras($('gPcTot'), ms.map(m => ({ rot: nomeMes(m.comp).slice(0, 3), v: m.pp.total, parcial: m.comp !== f.comp, tip: nomeMes(m.comp) + '\n' + brl(m.pp.total) + ' por pessoa\n' + nf(m.pessoas) + ' pessoas' })), 'R$', true);
+  barrasSimples($('gPcComp'), f.itens.filter(it => pp[it[0]] > 0).map(it => ({ nm: it[1], v: pp[it[0]] })).sort((x, y) => y.v - x.v), brl, 'Sem dados.');
+}
+
+/* ---------- RH · marmitas (pedido do app × chamada × fatura) ---------- */
+let rhMar = {}, rhMarComp = '';
+async function rMarmitas(box) {
+  const k = rhMarComp || 'atual';
+  if (rhMar[k]) return rMarDesenhar(box, rhMar[k]);
+  box.innerHTML = '<div class="carreg">Carregando as marmitas…</div>';
+  try {
+    const j = await api({ acao: 'rhMarmitas', mes: rhMarComp });
+    if (!j.ok) throw new Error(j.msg);
+    rhMar[k] = j.mar; rhMar[j.mar.comp] = j.mar;
+    rMarDesenhar(box, j.mar);
+  } catch (e) { box.innerHTML = '<div class="card carreg">' + esc(e.message) + '</div>'; }
+}
+function rMarDesenhar(box, m) {
+  const k = m.kpi;
+  let h = '<div class="barra2"><label>Competência <select id="mrMes">' + (m.comps || [m.comp]).map(c => '<option value="' + c + '"' + (c === m.comp ? ' selected' : '') + '>' + nomeMes(c) + '</option>').join('') + '</select></label>' +
+    '<span class="nota" style="margin:0">' + dBr(m.ini) + ' a ' + dBr(m.fim) + ' · almoço ' + brl(m.precoAlmoco) + ' · jantar ' + brl(m.precoJantar) + '</span></div>';
+  h += '<div class="kpis">';
+  h += kpiH('Marmitas pedidas', nf(k.marmitas), '<small>' + nf(m.porRef['Almoço'].marmitas) + ' almoço · ' + nf(m.porRef['Jantar'].marmitas) + ' jantar</small>');
+  h += kpiH('Valor dos pedidos', brl(k.valor), '<small>' + nf(k.pedidos) + ' pedido(s) no app</small>');
+  h += kpiH('Pedidos acima dos presentes', nf(k.acima), '<small>tolerância ' + nf(m.tolerancia) + ' por equipe/dia</small>', k.acima > 0);
+  h += kpiH('Extras', nf(k.extras), '<small>motoristas e apoio de outras equipes</small>');
+  h += kpiH('Cobrado pelo restaurante', k.cobrado == null ? '—' : nf(k.cobrado), k.cobrado == null ? '<small>lance a fatura na aba MARMITA_FATURA</small>' : '<small>' + brl(k.valorCobrado) + ' · pedido no app nos mesmos dias: ' + nf(k.pedidoFat) + '</small>', k.cobrado != null && k.cobrado !== k.pedidoFat);
+  h += '</div>';
+  h += rAtencao(m.atencao, '✓ Pedidos coerentes com as equipes nesta competência.');
+  if (!k.pedidos) { box.innerHTML = h + '<div class="card nada">Nenhum pedido feito pelo app ainda. Os encarregados pedem na aba MARMITAS do app Equipe.</div>'; $('mrMes').onchange = () => { rhMarComp = $('mrMes').value; rMarmitas(box); }; return; }
+  h += '<div class="card"><h2>Por equipe</h2><div class="sub">Pedido da equipe comparado aos presentes na chamada do mesmo dia (só almoço com chamada).</div><div class="tab"><table><thead><tr><th class="tl">Equipe</th><th>Dias com pedido</th><th>Almoço</th><th>Jantar</th><th>Extras</th><th>Pedido × presentes</th><th>Pedidos acima</th><th>Valor</th></tr></thead><tbody>' +
+    m.porEquipe.map(e => '<tr><td class="tl"><b>' + esc(e.equipe) + '</b></td><td>' + nf(e.diasPedido) + '</td><td>' + nf(e.almoco) + '</td><td>' + nf(e.jantar) + '</td><td>' + nf(e.extras) + '</td><td>' +
+      (e.difPres == null ? '<span class="nd">sem chamada</span>' : '<span class="' + (e.difPres > 0 ? 'ruim' : 'bom') + '">' + (e.difPres > 0 ? '+' : '') + nf(e.difPres) + (e.pctAcima ? ' (' + pct(e.pctAcima) + ')' : '') + '</span>') + '</td><td>' + (e.acima ? '<span class="tag aviso">' + e.acima + '</span>' : '0') + '</td><td>' + brl(e.valor) + '</td></tr>').join('') + '</tbody></table></div></div>';
+  h += '<div class="card"><h2>Pedidos do período</h2><div class="sub">Em destaque os pedidos com mais marmitas da equipe do que presentes (ou previstos, quando não houve chamada).</div><div class="tab"><table><thead><tr><th>Dia</th><th class="tl">Refeição</th><th class="tl">Equipe</th><th>Previstos</th><th>Presentes</th><th>Pedido equipe</th><th>Extras</th><th>Total</th><th class="tl">Quem pediu</th></tr></thead><tbody>' +
+    m.linhas.map(x => '<tr' + (x.acima ? ' style="background:#FFF4E0"' : '') + '><td>' + dBr(x.d) + '</td><td class="tl">' + x.ref + '</td><td class="tl">' + esc(x.eq) + '</td><td>' + nf(x.prev) + '</td><td>' + (x.presentes == null ? '<span class="nd">—</span>' : nf(x.presentes)) + '</td><td><b>' + nf(x.qtd) + '</b></td><td>' + (x.extras ? '<span title="' + esc(x.quem) + '">' + nf(x.extras) + '</span>' : '0') + '</td><td>' + nf(x.total) + '</td><td class="tl">' + esc(x.por) + '</td></tr>').join('') + '</tbody></table></div></div>';
+  if (m.conferencia.some(c => c.cobrado != null)) {
+    h += '<div class="card"><h2>Pedido × fatura do restaurante</h2><div class="tab"><table><thead><tr><th>Dia</th><th class="tl">Refeição</th><th>Pedido no app</th><th>Cobrado</th><th>Diferença</th><th>Valor cobrado</th></tr></thead><tbody>' +
+      m.conferencia.map(c => '<tr><td>' + dBr(c.d) + '</td><td class="tl">' + c.ref + '</td><td>' + nf(c.pedido) + '</td><td>' + (c.cobrado == null ? '<span class="nd">sem fatura</span>' : nf(c.cobrado)) + '</td><td>' + (c.dif == null ? '—' : c.dif ? '<span class="tag serio">' + (c.dif > 0 ? '+' : '') + c.dif + '</span>' : '0') + '</td><td>' + (c.valorCobrado == null ? '—' : brl(c.valorCobrado)) + '</td></tr>').join('') + '</tbody></table></div></div>';
+  }
+  box.innerHTML = h;
+  $('mrMes').onchange = () => { rhMarComp = $('mrMes').value; rMarmitas(box); };
+}
 
 /* ---------------- início ---------------- */
 $('versao').textContent = 'Migrar Soluções · ' + VERSAO;
