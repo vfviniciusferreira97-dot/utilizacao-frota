@@ -196,7 +196,7 @@
 
 <script>
 const SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbyKQmd-Ljy8RWci2Cp4vw-U2TDwyIha-HFq5Ax9_nouhrBW_L8EoV9VctYPqfemmaEK/exec';
-const VERSAO = 'Painel v1.5';
+const VERSAO = 'Painel v1.6';
 const $ = id => document.getElementById(id);
 const LS = { get(k, d) { try { const v = localStorage.getItem(k); return v === null ? d : v; } catch (e) { return d; } },
              set(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }, del(k) { try { localStorage.removeItem(k); } catch (e) {} } };
@@ -945,6 +945,7 @@ function rMarDesenhar(box, m) {
   h += kpiH('Valor dos pedidos', brl(k.valor), '<small>' + nf(k.pedidos) + ' pedido(s) no app</small>');
   h += kpiH('Pedidos acima dos presentes', nf(k.acima), '<small>tolerância ' + nf(m.tolerancia) + ' por equipe/dia</small>', k.acima > 0);
   h += kpiH('Extras', nf(k.extras), '<small>motoristas e apoio de outras equipes</small>');
+  h += kpiH('Sucos', nf(k.sucos || 0), '<small>pedidos junto com as marmitas</small>');
   h += kpiH('Cobrado pelo restaurante', k.cobrado == null ? '—' : nf(k.cobrado), k.cobrado == null ? '<small>lance a fatura na aba MARMITA_FATURA</small>' : '<small>' + brl(k.valorCobrado) + ' · pedido no app nos mesmos dias: ' + nf(k.pedidoFat) + '</small>', k.cobrado != null && k.cobrado !== k.pedidoFat);
   h += '</div>';
   h += rAtencao(m.atencao, '✓ Pedidos coerentes com as equipes nesta competência.');
@@ -952,8 +953,8 @@ function rMarDesenhar(box, m) {
   h += '<div class="card"><h2>Por equipe</h2><div class="sub">Pedido da equipe comparado aos presentes na chamada do mesmo dia (só almoço com chamada).</div><div class="tab"><table><thead><tr><th class="tl">Equipe</th><th>Dias com pedido</th><th>Almoço</th><th>Jantar</th><th>Extras</th><th>Pedido × presentes</th><th>Pedidos acima</th><th>Valor</th></tr></thead><tbody>' +
     m.porEquipe.map(e => '<tr><td class="tl"><b>' + esc(e.equipe) + '</b></td><td>' + nf(e.diasPedido) + '</td><td>' + nf(e.almoco) + '</td><td>' + nf(e.jantar) + '</td><td>' + nf(e.extras) + '</td><td>' +
       (e.difPres == null ? '<span class="nd">sem chamada</span>' : '<span class="' + (e.difPres > 0 ? 'ruim' : 'bom') + '">' + (e.difPres > 0 ? '+' : '') + nf(e.difPres) + (e.pctAcima ? ' (' + pct(e.pctAcima) + ')' : '') + '</span>') + '</td><td>' + (e.acima ? '<span class="tag aviso">' + e.acima + '</span>' : '0') + '</td><td>' + brl(e.valor) + '</td></tr>').join('') + '</tbody></table></div></div>';
-  h += '<div class="card"><h2>Pedidos do período</h2><div class="sub">Em destaque os pedidos com mais marmitas da equipe do que presentes (ou previstos, quando não houve chamada).</div><div class="tab"><table><thead><tr><th>Dia</th><th class="tl">Refeição</th><th class="tl">Equipe</th><th>Previstos</th><th>Presentes</th><th>Pedido equipe</th><th>Extras</th><th>Total</th><th class="tl">Quem pediu</th></tr></thead><tbody>' +
-    m.linhas.map(x => '<tr' + (x.acima ? ' style="background:#FFF4E0"' : '') + '><td>' + dBr(x.d) + '</td><td class="tl">' + x.ref + '</td><td class="tl">' + esc(x.eq) + '</td><td>' + nf(x.prev) + '</td><td>' + (x.presentes == null ? '<span class="nd">—</span>' : nf(x.presentes)) + '</td><td><b>' + nf(x.qtd) + '</b></td><td>' + (x.extras ? '<span title="' + esc(x.quem) + '">' + nf(x.extras) + '</span>' : '0') + '</td><td>' + nf(x.total) + '</td><td class="tl">' + esc(x.por) + '</td></tr>').join('') + '</tbody></table></div></div>';
+  h += '<div class="card"><h2>Pedidos do período</h2><div class="sub">Em destaque os pedidos com mais marmitas da equipe do que presentes (ou previstos, quando não houve chamada).</div><div class="tab"><table><thead><tr><th>Dia</th><th class="tl">Refeição</th><th class="tl">Equipe</th><th>Previstos</th><th>Presentes</th><th>Pedido equipe</th><th>Extras</th><th>Total</th><th>Sucos</th><th class="tl">Observação</th><th class="tl">Quem pediu</th></tr></thead><tbody>' +
+    m.linhas.map(x => '<tr' + (x.acima ? ' style="background:#FFF4E0"' : '') + '><td>' + dBr(x.d) + '</td><td class="tl">' + x.ref + '</td><td class="tl">' + esc(x.eq) + '</td><td>' + nf(x.prev) + '</td><td>' + (x.presentes == null ? '<span class="nd">—</span>' : nf(x.presentes)) + '</td><td><b>' + nf(x.qtd) + '</b></td><td>' + (x.extras ? '<span title="' + esc(x.quem) + '">' + nf(x.extras) + '</span>' : '0') + '</td><td>' + nf(x.total) + '</td><td>' + nf(x.sucos || 0) + '</td><td class="tl">' + esc(x.obs || '') + '</td><td class="tl">' + esc(x.por) + '</td></tr>').join('') + '</tbody></table></div></div>';
   if (m.conferencia.some(c => c.cobrado != null)) {
     h += '<div class="card"><h2>Pedido × fatura do restaurante</h2><div class="tab"><table><thead><tr><th>Dia</th><th class="tl">Refeição</th><th>Pedido no app</th><th>Cobrado</th><th>Diferença</th><th>Valor cobrado</th></tr></thead><tbody>' +
       m.conferencia.map(c => '<tr><td>' + dBr(c.d) + '</td><td class="tl">' + c.ref + '</td><td>' + nf(c.pedido) + '</td><td>' + (c.cobrado == null ? '<span class="nd">sem fatura</span>' : nf(c.cobrado)) + '</td><td>' + (c.dif == null ? '—' : c.dif ? '<span class="tag serio">' + (c.dif > 0 ? '+' : '') + c.dif + '</span>' : '0') + '</td><td>' + (c.valorCobrado == null ? '—' : brl(c.valorCobrado)) + '</td></tr>').join('') + '</tbody></table></div></div>';
