@@ -23,7 +23,7 @@
   .titulo button { font-size:13px; text-transform:none; letter-spacing:0; border:1px solid var(--borda); background:#fff; border-radius:999px; padding:5px 10px; color:#444; }
   .passo { background:#fff; border:2px solid var(--borda); border-radius:16px; padding:14px; margin-bottom:14px; }
   .passo h2 { margin:0 0 10px; font-size:18px; }
-  select, input[type=text], input[type=password], input[type=date], input[type=time] { width:100%; font-size:19px; padding:12px; border:2px solid var(--borda); border-radius:12px; background:#fff; }
+  select, input[type=text], input[type=password], input[type=date], input[type=time], textarea { width:100%; font-family:inherit; font-size:19px; padding:12px; border:2px solid var(--borda); border-radius:12px; background:#fff; }
   .abas { display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-bottom:14px; }
   .abas button { padding:14px; font-size:18px; font-weight:800; border-radius:12px; border:2px solid var(--borda); background:var(--cinza); }
   .abas button.sel { background:var(--preto); color:#fff; border-color:var(--preto); }
@@ -156,6 +156,9 @@
         <div class="rot" style="margin-top:12px">Extras (motorista ou apoio de outra equipe)</div>
         <div class="qtd"><button type="button" id="xMenos">−</button><input type="number" id="mExtra" inputmode="numeric" min="0" max="30" value="0"><button type="button" id="xMais">+</button></div>
         <div id="mQuemBox" class="oculto"><div class="rot">Quem são os extras?</div><input type="text" id="mQuem" maxlength="200" placeholder="Ex.: Mateus, motorista do comboio"></div>
+        <div class="rot" style="margin-top:12px">Sucos</div>
+        <div class="qtd"><button type="button" id="sMenos">−</button><input type="number" id="mSuco" inputmode="numeric" min="0" max="200" value="0"><button type="button" id="sMais">+</button></div>
+        <div class="rot" style="margin-top:12px">Observações</div><textarea id="mObs" maxlength="200" rows="2" placeholder="Ex.: 2 sem feijão, 1 sem carne vermelha"></textarea>
         <div class="rot" style="margin-top:12px">Restaurante</div><input type="text" id="mRest" maxlength="80" placeholder="Nome do restaurante">
         <div class="resumo" id="mTotal"></div></div>
       <div class="passo oculto" id="marSem"><h2>Equipe sem marmita</h2><div class="peq">Esta equipe não recebe marmita da empresa.</div></div>
@@ -205,7 +208,7 @@
 <script src="avisos.js"></script>
 <script>
 const SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbyKQmd-Ljy8RWci2Cp4vw-U2TDwyIha-HFq5Ax9_nouhrBW_L8EoV9VctYPqfemmaEK/exec';
-const VERSAO = 'RH v1.8';
+const VERSAO = 'RH v1.9';
 try { localStorage.setItem('migrar_modulo', 'rh'); } catch (e) {}
 const $ = id => document.getElementById(id);
 const LS = { get(k, d) { try { const v = localStorage.getItem(k); return v === null ? d : v; } catch (e) { return d; } },
@@ -386,28 +389,32 @@ function marConferir() {
   const q = Math.max(0, Math.round(Number($('mQtd').value) || 0)), x = Math.max(0, Math.round(Number($('mExtra').value) || 0)), sug = marSugestao();
   mar.qtd = q;
   $('mQuemBox').classList.toggle('oculto', x === 0);
-  $('mTotal').textContent = 'Total do pedido: ' + (q + x) + ' marmita(s)' + (x ? ' (' + q + ' da equipe + ' + x + ' extra)' : '');
+  const su = Math.max(0, Math.round(Number($('mSuco').value) || 0));
+  $('mTotal').textContent = 'Total do pedido: ' + (q + x) + ' marmita(s)' + (x ? ' (' + q + ' da equipe + ' + x + ' extra)' : '') + (su ? ' · ' + su + ' suco(s)' : '');
   const al = $('mAlerta'); al.textContent = ''; al.className = '';
   if (q > sug) { al.className = 'mar-alerta'; al.textContent = 'Mais marmitas (' + q + ') do que pessoas na equipe (' + sug + '). Se alguém de fora vai comer, lance como extra.'; }
   const sem = SEM_MARMITA.indexOf(k_(est.equipe)) >= 0;
   $('bMar').disabled = sem || !(est.equipe && mar.data && (q + x) > 0 && (x === 0 || $('mQuem').value.trim().length >= 3) && q <= sug + 30);
 }
-['mQtd', 'mExtra', 'mQuem', 'mRest'].forEach(id => $(id).oninput = marConferir);
+['mQtd', 'mExtra', 'mQuem', 'mRest', 'mSuco', 'mObs'].forEach(id => $(id).oninput = marConferir);
+$('sMenos').onclick = () => { $('mSuco').value = Math.max(0, (Number($('mSuco').value) || 0) - 1); marConferir(); };
+$('sMais').onclick = () => { $('mSuco').value = (Number($('mSuco').value) || 0) + 1; marConferir(); };
 $('mMenos').onclick = () => { $('mQtd').value = Math.max(0, (Number($('mQtd').value) || 0) - 1); marConferir(); };
 $('mMais').onclick = () => { $('mQtd').value = (Number($('mQtd').value) || 0) + 1; marConferir(); };
 $('xMenos').onclick = () => { $('mExtra').value = Math.max(0, (Number($('mExtra').value) || 0) - 1); marConferir(); };
 $('xMais').onclick = () => { $('mExtra').value = (Number($('mExtra').value) || 0) + 1; marConferir(); };
 $('bMar').onclick = async () => {
-  const q = Math.round(Number($('mQtd').value) || 0), x = Math.round(Number($('mExtra').value) || 0), quem = $('mQuem').value.trim(), rest = $('mRest').value.trim();
+  const q = Math.round(Number($('mQtd').value) || 0), x = Math.round(Number($('mExtra').value) || 0), quem = $('mQuem').value.trim(), rest = $('mRest').value.trim(),
+    su = Math.max(0, Math.round(Number($('mSuco').value) || 0)), obs = $('mObs').value.trim();
   const d = new Date(mar.data + 'T12:00:00'), dBr = mar.data.split('-').reverse().join('/');
   const msg = '*Pedido de marmitas – Migrar*\n' + mar.ref + ' de ' + SEM[d.getDay()] + ' ' + dBr + '\nEquipe: ' + est.equipe + '\nQuantidade: *' + (q + x) + '*' +
-    (x ? ' (' + q + ' da equipe + ' + x + ' extra)' : '') + '\nResponsável: ' + lista.nome + (rest ? '\nRestaurante: ' + rest : '');
+    (x ? ' (' + q + ' da equipe + ' + x + ' extra)' : '') + (su ? '\nSucos: *' + su + '*' : '') + (obs ? '\nObs.: ' + obs : '') + '\nResponsável: ' + lista.nome + (rest ? '\nRestaurante: ' + rest : '');
   try { window.open('https://wa.me/?text=' + encodeURIComponent(msg), '_blank'); } catch (e) {}
   if (rest) LS.set('mar_rest_' + est.equipe, rest);
-  const reg = { id: novoId(), acao: 'marmita', data: mar.data, refeicao: mar.ref, equipe: est.equipe, qtd: q, extras: x, quemExtras: quem, restaurante: rest,
-                resumo: 'Marmitas ' + est.equipe + ' · ' + mar.ref + ' ' + dBr + ' · ' + (q + x), estado: 'pendente' };
+  const reg = { id: novoId(), acao: 'marmita', data: mar.data, refeicao: mar.ref, equipe: est.equipe, qtd: q, extras: x, quemExtras: quem, restaurante: rest, sucos: su, obs: obs,
+                resumo: 'Marmitas ' + est.equipe + ' · ' + mar.ref + ' ' + dBr + ' · ' + (q + x) + (su ? ' + ' + su + ' suco(s)' : ''), estado: 'pendente' };
   await guardarEEnviar(reg);
-  $('mExtra').value = 0; $('mQuem').value = ''; mar.qtd = null; montarMar();
+  $('mExtra').value = 0; $('mQuem').value = ''; $('mSuco').value = 0; $('mObs').value = ''; mar.qtd = null; montarMar();
 };
 
 /* ---------- atestado ---------- */
