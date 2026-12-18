@@ -30,8 +30,8 @@
   .tanque b { display:block; font-size:26px; }
   .tanque small { font-size:13px; color:#666; }
   .tanque .neg b { color:#b00020; }
-  .modo { display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-bottom:14px; }
-  .modo button { padding:16px 8px; font-size:18px; font-weight:800; border-radius:14px; border:2px solid var(--borda); background:var(--cinza); color:#111; }
+  .modo { display:grid; grid-template-columns:1fr 1fr 1fr; gap:8px; margin-bottom:14px; }
+  .modo button { padding:14px 4px; font-size:16px; font-weight:800; border-radius:14px; border:2px solid var(--borda); background:var(--cinza); color:#111; }
   .modo button.sel { background:var(--ouro); color:#fff; border-color:var(--ouro); }
   .passo { background:#fff; border:2px solid var(--borda); border-radius:16px; padding:14px; margin-bottom:14px; }
   .passo h2 { margin:0 0 10px; font-size:19px; display:flex; align-items:center; gap:10px; }
@@ -76,6 +76,25 @@
   .ult div { padding:6px 0; border-bottom:1px solid #eee; }
   .ult div:last-child { border-bottom:0; }
   .ult .c { color:#9b1c1c; font-weight:700; }
+  .filtros { display:grid; grid-template-columns:1fr 1fr 1fr; gap:6px; margin-top:10px; }
+  .filtros button { padding:10px 4px; font-size:16px; font-weight:700; border-radius:10px; border:2px solid var(--borda); background:var(--cinza); color:#111; }
+  .filtros button.sel { background:var(--verde); color:#fff; border-color:var(--verde); }
+  .hmaq { background:#fff; border:2px solid var(--borda); border-radius:16px; padding:12px 14px; margin-bottom:12px; }
+  .hmaq h3 { margin:0 0 2px; font-size:20px; display:flex; justify-content:space-between; align-items:baseline; gap:8px; }
+  .hmaq h3 small { font-size:14px; font-weight:600; color:#555; }
+  .hlin { display:grid; grid-template-columns:1fr auto; gap:4px 10px; align-items:center; padding:9px 0; border-top:1px solid #eee; font-size:16px; }
+  .hlin b { font-size:19px; }
+  .hlin .q { color:#555; font-size:14px; }
+  .hlin .c { grid-column:1 / -1; color:#9b1c1c; font-weight:700; font-size:14px; }
+  .hlin button { padding:10px 12px; font-size:15px; font-weight:700; border-radius:10px; border:2px solid var(--borda); background:#fff; color:#111; white-space:nowrap; }
+  .hlin button:disabled { opacity:.45; }
+  #verFoto { display:none; position:fixed; inset:0; background:#000; z-index:30; flex-direction:column; }
+  #verFoto .topo { display:flex; justify-content:space-between; align-items:center; gap:10px; padding:10px 12px; color:#fff; font-size:16px; }
+  #verFoto .topo button { padding:10px 16px; font-size:17px; font-weight:800; border-radius:10px; border:0; background:#fff; color:#111; }
+  #verFoto .img { flex:1; overflow:auto; display:flex; align-items:center; justify-content:center; touch-action:pinch-zoom; }
+  #verFoto img { max-width:100%; max-height:100%; object-fit:contain; }
+  #verFoto .img.zoom img { max-width:none; max-height:none; width:200%; }
+  #verFoto .msg { color:#fff; font-size:18px; padding:20px; text-align:center; }
 </style>
 </head>
 <body>
@@ -100,7 +119,7 @@
 
   <div id="area" style="display:none">
     <div class="tanque" id="tanque"></div>
-    <div class="modo"><button type="button" id="mDist">🚜 DISTRIBUIR<br><small>para máquina</small></button><button type="button" id="mEnt">⛽ ENTRADA<br><small>compra (posto / SEPAM)</small></button></div>
+    <div class="modo"><button type="button" id="mDist">🚜 DISTRIBUIR<br><small>para máquina</small></button><button type="button" id="mEnt">⛽ ENTRADA<br><small>compra (posto / SEPAM)</small></button><button type="button" id="mHor">📷 HORÍMETROS<br><small>fotos das máquinas</small></button></div>
 
     <!-- ===== DISTRIBUIÇÃO ===== -->
     <section id="secDist">
@@ -123,6 +142,7 @@
       <div class="passo" id="d4"><h2><span class="num">4</span> Horímetro / km e hora</h2>
         <div class="rot" id="leitRot">Horímetro / km da máquina</div>
         <input type="text" id="leit" class="grande" inputmode="decimal" placeholder="Ex.: 12345,6" autocomplete="off">
+        <div class="info" id="ultHor" style="display:none"></div>
         <div class="rot">Data e hora</div>
         <input type="datetime-local" id="dDh"></div>
       <button class="enviar" id="envDist" disabled>ENVIAR DISTRIBUIÇÃO</button>
@@ -155,18 +175,29 @@
       <div class="falta" id="faltaEnt"></div>
     </section>
 
+    <!-- ===== HORÍMETROS (fotos enviadas pelos operadores) ===== -->
+    <section id="secHor" style="display:none">
+      <div class="passo"><h2><span class="num">📷</span> Fotos de horímetro / km</h2>
+        <div class="peq" style="text-align:left;margin:0 2px 10px">O que os operadores enviaram pelo app (INÍCIO e FIM do dia). Só consulta: precisa de sinal.</div>
+        <select id="hVeic"><option value="">Todas as máquinas</option></select>
+        <div class="filtros" id="hDias"><button type="button" data-d="1">Hoje</button><button type="button" data-d="3">3 dias</button><button type="button" data-d="7">7 dias</button></div>
+        <div class="peq" id="hQuando"></div></div>
+      <div id="hLista"></div>
+    </section>
+
     <div class="titulo" style="margin-top:22px">Últimos lançamentos</div>
     <div class="ult" id="ult">—</div>
   </div>
   <div class="peq" id="versao"></div>
 </main>
 
+<div id="verFoto"><div class="topo"><span id="vfTit"></span><button type="button" id="vfFechar">FECHAR</button></div><div class="img" id="vfImg"></div></div>
 <div id="aviso"><div class="grande2" id="avIcone"></div><h3 id="avTit"></h3><p id="avTxt"></p><button id="avOk">OK</button></div>
 
 <script>
 const SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbyKQmd-Ljy8RWci2Cp4vw-U2TDwyIha-HFq5Ax9_nouhrBW_L8EoV9VctYPqfemmaEK/exec';
 const CODIGO = () => 'MIGRAR-2026';
-const VERSAO = 'Comboio v1.3';
+const VERSAO = 'Comboio v1.4';
 const $ = id => document.getElementById(id);
 const LS = { get(k, d) { try { const v = localStorage.getItem(k); return v === null ? d : v; } catch (e) { return d; } },
              set(k, v) { try { localStorage.setItem(k, v); } catch (e) {} } };
@@ -238,12 +269,110 @@ function montarTanque() {
 /* ---------- modo ---------- */
 function mudarModo(m) {
   modo = m; LS.set('cb_modo', m);
-  $('mDist').classList.toggle('sel', m === 'dist'); $('mEnt').classList.toggle('sel', m === 'ent');
-  $('secDist').style.display = m === 'dist' ? '' : 'none'; $('secEnt').style.display = m === 'ent' ? '' : 'none';
+  $('mDist').classList.toggle('sel', m === 'dist'); $('mEnt').classList.toggle('sel', m === 'ent'); $('mHor').classList.toggle('sel', m === 'hor');
+  $('secDist').style.display = m === 'dist' ? '' : 'none'; $('secEnt').style.display = m === 'ent' ? '' : 'none'; $('secHor').style.display = m === 'hor' ? '' : 'none';
   if (m === 'ent') reservar();
+  if (m === 'hor') carregarHor();
 }
 $('mDist').onclick = () => mudarModo('dist');
 $('mEnt').onclick = () => mudarModo('ent');
+$('mHor').onclick = () => mudarModo('hor');
+
+/* ---------- horímetros: fotos que os operadores enviaram (só consulta, com sinal) ---------- */
+let hor = { dias: Number(LS.get('cb_hor_dias', '3')) || 3, veic: '', dados: null, ultimo: JSON.parse(LS.get('cb_hor_ult', '{}') || '{}'), carregando: false };
+const horMaq = id => { const v = (lista.maquinas || []).find(x => x.id === id); return v ? (/hor/i.test(v.medidor || '') || /^(TRA|PCA)/i.test(v.id)) : /^(TRA|PCA)/i.test(id); };
+const horUn = id => horMaq(id) ? ' h' : ' km';
+async function apiCb(corpo) {
+  const x = await fetch(SCRIPT_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+    body: JSON.stringify(Object.assign({ app: 'comboio', codigo: CODIGO(), token: LS.get('cb_token', '') }, corpo)) });
+  const j = await x.json();
+  if (j && j.sessao) { LS.set('cb_token', ''); acesso(); $('lErro').style.display = 'block'; $('lErro').textContent = j.msg; }
+  return j;
+}
+function montarHorVeic() {
+  const o = $('hVeic'), atual = hor.veic; o.length = 1;
+  (lista.maquinas || []).forEach(v => { const op = document.createElement('option'); op.value = v.id; op.textContent = v.id + (v.detalhe ? ' · ' + v.detalhe : ''); o.appendChild(op); });
+  o.value = atual;
+}
+function desenharHorDias() { [...$('hDias').children].forEach(b => b.classList.toggle('sel', Number(b.dataset.d) === hor.dias)); }
+async function carregarHor() {
+  desenharHorDias();
+  const box = $('hLista');
+  if (!eu()) return;
+  if (!navigator.onLine) { box.innerHTML = '<div class="hmaq">Sem sinal. As fotos só abrem com internet.</div>'; return; }
+  if (hor.carregando) return;
+  hor.carregando = true; box.innerHTML = '<div class="hmaq">Carregando…</div>';
+  try {
+    const j = await apiCb({ acao: 'horimetros', dias: hor.dias, veiculo: hor.veic });
+    if (!j.ok) throw new Error(j.msg || 'Não foi possível carregar.');
+    hor.dados = j; hor.ultimo = j.ultimo || {}; LS.set('cb_hor_ult', JSON.stringify(hor.ultimo));
+    $('hQuando').textContent = 'Atualizado ' + (j.agora || '') + ' · toque em VER FOTO para abrir';
+    desenharHor(); atualizarUltHor();
+  } catch (e) { box.innerHTML = '<div class="hmaq">⚠️ ' + (e.message || 'Sem conexão.') + '</div>'; }
+  hor.carregando = false;
+}
+function desenharHor() {
+  const box = $('hLista'); box.textContent = '';
+  const its = (hor.dados && hor.dados.itens) || [];
+  if (!its.length) { box.innerHTML = '<div class="hmaq">Nenhum envio de horímetro/km nesse período.</div>'; return; }
+  const grupos = {}, ordem = [];
+  its.forEach(x => { if (!grupos[x.veic]) { grupos[x.veic] = []; ordem.push(x.veic); } grupos[x.veic].push(x); });
+  ordem.sort();
+  ordem.forEach(v => {
+    const card = document.createElement('div'); card.className = 'hmaq';
+    const h = document.createElement('h3'), u = hor.ultimo[v];
+    h.textContent = v; const sm = document.createElement('small');
+    sm.textContent = u ? 'último: ' + fmt(u.leit, 1) + horUn(v) + ' · ' + u.dia + ' ' + u.hora : ''; h.appendChild(sm); card.appendChild(h);
+    grupos[v].forEach(x => {
+      const l = document.createElement('div'); l.className = 'hlin';
+      const t = document.createElement('div');
+      const b = document.createElement('b'); b.textContent = x.mom === 'NÃO USOU' ? 'Não usou' : fmt(x.leit, 1) + horUn(v); t.appendChild(b);
+      const q = document.createElement('div'); q.className = 'q';
+      q.textContent = x.dia + ' ' + x.hora + ' · ' + x.mom + (x.oper ? ' · ' + x.oper : '') + (x.impl ? ' · ' + x.impl : ''); t.appendChild(q);
+      l.appendChild(t);
+      const bt = document.createElement('button'); bt.type = 'button'; bt.textContent = x.foto ? 'VER FOTO' : 'sem foto'; bt.disabled = !x.foto;
+      bt.onclick = () => verFoto(x, v); l.appendChild(bt);
+      if (x.obs) { const c = document.createElement('div'); c.className = 'c'; c.textContent = '⚠️ ' + x.obs; l.appendChild(c); }
+      card.appendChild(l);
+    });
+    box.appendChild(card);
+  });
+}
+const fotoCache = {};
+async function verFoto(x, v) {
+  $('vfTit').textContent = v + ' · ' + x.mom + ' · ' + x.dia + ' ' + x.hora + (x.leit ? ' · digitado ' + fmt(x.leit, 1) + horUn(v) : '');
+  const box = $('vfImg'); box.className = 'img'; box.innerHTML = '<div class="msg">Abrindo a foto…</div>';
+  $('verFoto').style.display = 'flex';
+  try {
+    let src = fotoCache[x.id];
+    if (!src) {
+      if (!navigator.onLine) throw new Error('Sem sinal. A foto só abre com internet.');
+      const j = await apiCb({ acao: 'horimetroFoto', envio: x.id });
+      if (!j.ok) throw new Error(j.msg || 'Não foi possível abrir a foto.');
+      src = fotoCache[x.id] = 'data:' + j.mime + ';base64,' + j.b64;
+    }
+    const img = document.createElement('img'); img.src = src; img.alt = 'Foto do horímetro de ' + v;
+    img.onclick = () => box.classList.toggle('zoom');
+    box.textContent = ''; box.appendChild(img);
+  } catch (e) { box.innerHTML = '<div class="msg"></div>'; box.firstChild.textContent = '⚠️ ' + e.message; }
+}
+$('vfFechar').onclick = () => { $('verFoto').style.display = 'none'; $('vfImg').textContent = ''; };
+$('hVeic').onchange = () => { hor.veic = $('hVeic').value; carregarHor(); };
+[...$('hDias').children].forEach(b => { b.onclick = () => { hor.dias = Number(b.dataset.d); LS.set('cb_hor_dias', String(hor.dias)); carregarHor(); }; });
+/** Na distribuição: mostra a última leitura que o operador enviou da máquina escolhida. */
+function atualizarUltHor() {
+  const el = $('ultHor'), u = d.veic ? hor.ultimo[String(d.veic).toUpperCase()] : null;
+  if (!u) { el.style.display = 'none'; return; }
+  el.style.display = 'block'; el.className = 'info'; el.textContent = '';
+  el.appendChild(document.createTextNode('Último enviado pelo operador: ' + fmt(u.leit, 1) + horUn(d.veic) + ' (' + u.mom + ' ' + u.dia + ' ' + u.hora + ') '));
+  if (u.foto) { const b = document.createElement('button'); b.type = 'button'; b.textContent = 'ver foto';
+    b.style.cssText = 'margin-left:4px;padding:6px 10px;font-size:15px;font-weight:700;border-radius:8px;border:2px solid var(--borda);background:#fff;color:#111';
+    b.onclick = () => verFoto({ id: u.id, mom: u.mom, dia: u.dia, hora: u.hora, leit: u.leit }, d.veic); el.appendChild(b); }
+}
+async function atualizarUltimosHor() {   // leve: só o resumo, para a dica da distribuição
+  if (!eu() || !navigator.onLine) return;
+  try { const j = await apiCb({ acao: 'horimetros', dias: 1 }); if (j.ok) { hor.ultimo = j.ultimo || {}; LS.set('cb_hor_ult', JSON.stringify(hor.ultimo)); atualizarUltHor(); } } catch (x) {}
+}
 
 /* ---------- distribuição ---------- */
 function totAnterior(c) { const l = Number(LS.get('cb_tot_' + c, '0')) || 0, s = Number((lista.totalizador || {})[c]) || 0; return Math.max(l, s); }
@@ -290,6 +419,7 @@ function atualizarDist() {
   const v = (lista.maquinas || []).find(x => x.id === d.veic);
   const horim = v ? (/hor/i.test(v.medidor || '') || /^(TRA|PCA)/i.test(v.id)) : false;
   $('leitRot').textContent = v ? (horim ? 'Horímetro da máquina (horas)' : 'Km da máquina (hodômetro)') : 'Horímetro / km da máquina';
+  atualizarUltHor();
   const lit = litrosDist(), inf = $('tInfo');
   if (comTot()) {
     const a = leitNum($('tIni').value), b = leitNum($('tFim').value), ant = totAnterior(d.comb);
@@ -499,7 +629,7 @@ async function carregarLista() {
       lista = j; LS.set('comboio_ops', JSON.stringify(j.comboio || []));
       pend.forEach(r => { const s = lista.saldo[r.combustivel]; if (s) s.litros = Math.round((s.litros + (r.acao === 'entrada' ? 1 : -1) * r.litros) * 100) / 100; });
       LS.set('cb_lista', JSON.stringify(j));
-      montarOperadores(); acesso(); montarTanque(); montarMaquinas(); montarPostos(); prepTot(); atualizarDist(); atualizarEnt();
+      montarOperadores(); acesso(); montarTanque(); montarMaquinas(); montarHorVeic(); montarPostos(); prepTot(); atualizarDist(); atualizarEnt();
     }
   } catch (x) { /* sem sinal: usa a lista guardada */ }
 }
@@ -519,7 +649,7 @@ $('lEntrar').onclick = async () => {
     const x = await fetch(SCRIPT_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' },
       body: JSON.stringify({ app: 'comboio', acao: 'login', codigo: CODIGO(), nome: nome, pin: pin, aparelho: APARELHO }) });
     const j = await x.json();
-    if (j.ok && j.token) { LS.set('cb_token', j.token); LS.set('cb_nome', j.nome); $('lPin').value = ''; acesso(); atualizarDist(); atualizarEnt(); if (modo === 'ent') reservar(); enviarFila(); }
+    if (j.ok && j.token) { LS.set('cb_token', j.token); LS.set('cb_nome', j.nome); $('lPin').value = ''; acesso(); atualizarDist(); atualizarEnt(); if (modo === 'ent') reservar(); if (modo === 'hor') carregarHor(); else atualizarUltimosHor(); enviarFila(); }
     else { er.style.display = 'block'; er.textContent = j.msg || 'Não foi possível entrar.'; }
   } catch (x) { er.style.display = 'block'; er.textContent = 'Sem conexão. Tente de novo.'; }
   $('lEntrar').disabled = false;
@@ -533,7 +663,7 @@ $('dDh').value = agoraLocal(); $('eDh').value = agoraLocal(); $('tIni').dataset.
 montarOperadores(); acesso(); montarTanque();
 montarComb($('dComb'), d, () => { $('tIni').dataset.auto = '1'; $('tIni').value = ''; prepTot(); atualizarDist(); });
 montarComb($('eComb'), e, atualizarEnt);
-montarMaquinas(); montarPostos(); prepTot(); atualizarDist(); mudarModo(modo); rede(); mostrarPedido(); carregarLista(); enviarFila();
+montarMaquinas(); montarHorVeic(); montarPostos(); prepTot(); atualizarDist(); mudarModo(modo); rede(); mostrarPedido(); carregarLista(); enviarFila(); atualizarUltimosHor();
 $('versao').textContent = 'Migrar Soluções · ' + VERSAO;
 try {
   localStorage.setItem('migrar_modulo', 'comboio');
