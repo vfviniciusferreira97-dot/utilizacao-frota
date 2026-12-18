@@ -119,7 +119,7 @@
 
   <div id="area" style="display:none">
     <div class="tanque" id="tanque"></div>
-    <div class="modo"><button type="button" id="mDist">🚜 DISTRIBUIR<br><small>para máquina</small></button><button type="button" id="mEnt">⛽ ENTRADA<br><small>compra (posto / SEPAM)</small></button><button type="button" id="mHor">📷 HORÍMETROS<br><small>fotos das máquinas</small></button></div>
+    <div class="modo"><button type="button" id="mDist">🚜 DISTRIBUIR<br><small>para máquina</small></button><button type="button" id="mEnt">⛽ ENTRADA<br><small>compra (posto / SEPAM)</small></button><button type="button" id="mHor">📷 HORÍMETROS<br><small>fotos dos tratores</small></button></div>
 
     <!-- ===== DISTRIBUIÇÃO ===== -->
     <section id="secDist">
@@ -177,9 +177,9 @@
 
     <!-- ===== HORÍMETROS (fotos enviadas pelos operadores) ===== -->
     <section id="secHor" style="display:none">
-      <div class="passo"><h2><span class="num">📷</span> Fotos de horímetro / km</h2>
-        <div class="peq" style="text-align:left;margin:0 2px 10px">O que os operadores enviaram pelo app (INÍCIO e FIM do dia). Só consulta: precisa de sinal.</div>
-        <select id="hVeic"><option value="">Todas as máquinas</option></select>
+      <div class="passo"><h2><span class="num">📷</span> Horímetro dos tratores</h2>
+        <div class="peq" style="text-align:left;margin:0 2px 10px">Fotos que os operadores dos tratores enviaram pelo app (INÍCIO e FIM do dia). Só consulta: precisa de sinal.</div>
+        <select id="hVeic"><option value="">Todos os tratores</option></select>
         <div class="filtros" id="hDias"><button type="button" data-d="1">Hoje</button><button type="button" data-d="3">3 dias</button><button type="button" data-d="7">7 dias</button></div>
         <div class="peq" id="hQuando"></div></div>
       <div id="hLista"></div>
@@ -197,7 +197,7 @@
 <script>
 const SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbyKQmd-Ljy8RWci2Cp4vw-U2TDwyIha-HFq5Ax9_nouhrBW_L8EoV9VctYPqfemmaEK/exec';
 const CODIGO = () => 'MIGRAR-2026';
-const VERSAO = 'Comboio v1.4';
+const VERSAO = 'Comboio v1.5';
 const $ = id => document.getElementById(id);
 const LS = { get(k, d) { try { const v = localStorage.getItem(k); return v === null ? d : v; } catch (e) { return d; } },
              set(k, v) { try { localStorage.setItem(k, v); } catch (e) {} } };
@@ -291,7 +291,7 @@ async function apiCb(corpo) {
 }
 function montarHorVeic() {
   const o = $('hVeic'), atual = hor.veic; o.length = 1;
-  (lista.maquinas || []).forEach(v => { const op = document.createElement('option'); op.value = v.id; op.textContent = v.id + (v.detalhe ? ' · ' + v.detalhe : ''); o.appendChild(op); });
+  (lista.maquinas || []).filter(v => /^TRA/i.test(v.id)).forEach(v => { const op = document.createElement('option'); op.value = v.id; op.textContent = v.id + (v.detalhe ? ' · ' + v.detalhe : ''); o.appendChild(op); });
   o.value = atual;
 }
 function desenharHorDias() { [...$('hDias').children].forEach(b => b.classList.toggle('sel', Number(b.dataset.d) === hor.dias)); }
@@ -314,7 +314,7 @@ async function carregarHor() {
 function desenharHor() {
   const box = $('hLista'); box.textContent = '';
   const its = (hor.dados && hor.dados.itens) || [];
-  if (!its.length) { box.innerHTML = '<div class="hmaq">Nenhum envio de horímetro/km nesse período.</div>'; return; }
+  if (!its.length) { box.innerHTML = '<div class="hmaq">Nenhum envio de horímetro de trator nesse período.</div>'; return; }
   const grupos = {}, ordem = [];
   its.forEach(x => { if (!grupos[x.veic]) { grupos[x.veic] = []; ordem.push(x.veic); } grupos[x.veic].push(x); });
   ordem.sort();
