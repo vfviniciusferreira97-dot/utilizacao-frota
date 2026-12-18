@@ -974,5 +974,6 @@ telas(); carregar();
 if (sess.token) api({ acao: 'eu' }).then(j => { if (j && j.ok && JSON.stringify(j.perfis || {}) !== JSON.stringify(sess.perfis)) { sess.perfis = j.perfis || {}; LS.set('pn_perfis', JSON.stringify(sess.perfis)); telas(); carregar(); } }).catch(() => {});
 if ('serviceWorker' in navigator && location.protocol.indexOf('http') === 0) navigator.serviceWorker.register('sw.js').catch(() => {});
 </script>
+<script src="suporte.js"></script>
 </body>
 </html>
