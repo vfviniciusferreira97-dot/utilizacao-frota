@@ -260,6 +260,7 @@ const TIPO_AP = /iphone|ipad/i.test(navigator.userAgent) ? 'iPhone' : /android/i
 $('enviar').onclick = async () => {
   if (sel.mom !== 'SEM_USO') { const sus = leituraSuspeita();
     if (sus && !confirm('Confira o número digitado: ' + $('leit').value + (ehHorim(sel.veic) ? ' h' : ' km') + '\n\n' + sus + '\n\nEstá certo assim? (OK envia, Cancelar volta para corrigir)')) return; }
+  if (Date.now() - (window.__toqueDuplo || 0) < 4000) return; window.__toqueDuplo = Date.now();   // toque duplo no ENVIAR não cria 2 registros
   const reg = { id: 'U' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7), codigo: CODIGO(), veiculo: sel.veic,
                 momento: sel.mom, leitura: sel.mom === 'SEM_USO' ? 0 : leituraNum(), implemento: (usaImpl() && sel.mom !== 'SEM_USO') ? sel.impl : '', por: $('oper').value, tirada: (sel.mom === 'SEM_USO' || !sel.foto) ? Date.now() : sel.tirada, foto: sel.mom === 'SEM_USO' ? '' : (sel.foto || ''), aparelho: APARELHO, tipoAparelho: TIPO_AP, estado: 'pendente' };
   try { await filaPut(reg); } catch (e) { mostrar('⚠️', 'Não consegui guardar no celular', 'Libere espaço no aparelho e tente de novo.'); return; }
@@ -369,7 +370,7 @@ montarOperadores(); montarVeiculos(); montarImpl(); atualizar(); rede(); carrega
 notMostrar();
 /* renova o registro do aviso 1x por dia (o token do celular pode mudar) */
 if (window.MigrarAvisos && MigrarAvisos.estado() === 'granted' && LS.get('not_dia', '') !== new Date().toDateString()) setTimeout(() => notRegistrar(false), 4000);
-$('versao').textContent = 'Migrar Soluções · v7.7';
+$('versao').textContent = 'Migrar Soluções · v7.8';
 try {
   localStorage.setItem('migrar_modulo', 'frota');
   navComboio();
