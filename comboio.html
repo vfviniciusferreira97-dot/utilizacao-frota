@@ -198,7 +198,7 @@
 <script>
 const SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbyKQmd-Ljy8RWci2Cp4vw-U2TDwyIha-HFq5Ax9_nouhrBW_L8EoV9VctYPqfemmaEK/exec';
 const CODIGO = () => 'MIGRAR-2026';
-const VERSAO = 'Comboio v1.6';
+const VERSAO = 'Comboio v1.7';
 const $ = id => document.getElementById(id);
 const LS = { get(k, d) { try { const v = localStorage.getItem(k); return v === null ? d : v; } catch (e) { return d; } },
              set(k, v) { try { localStorage.setItem(k, v); } catch (e) {} } };
@@ -456,6 +456,7 @@ function fmtLeitCb() {
 $('leit').oninput = () => { fmtLeitCb(); atualizarDist(); };
 
 $('envDist').onclick = async () => {
+  if (Date.now() - (window.__toqueDuplo || 0) < 4000) return; window.__toqueDuplo = Date.now();   // toque duplo no ENVIAR não cria 2 lançamentos
   const lit = litrosDist();
   const reg = { id: 'C' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7), app: 'comboio', acao: 'dist', por: eu(),
                 veiculo: d.veic, operador: $('opMaq').value, combustivel: d.comb, litros: lit, leitura: leitNum($('leit').value), dataHora: $('dDh').value,
@@ -543,6 +544,7 @@ function reduzir(file) {
   });
 }
 $('envEnt').onclick = async () => {
+  if (Date.now() - (window.__toqueDuplo || 0) < 4000) return; window.__toqueDuplo = Date.now();
   const ped = LS.get('abast_pedido', '');
   const reg = { id: 'C' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7), app: 'comboio', acao: 'entrada', por: eu(),
                 posto: postoAtual(), combustivel: e.comb, dataHora: $('eDh').value, litros: numBR($('eLit').value), valor: numBR($('eVal').value),
