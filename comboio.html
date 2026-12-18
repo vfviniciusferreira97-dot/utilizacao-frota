@@ -141,7 +141,8 @@
         <div id="boxLit" style="display:none"><div class="rot">Litros</div><input type="text" id="dLit" class="grande" inputmode="decimal" placeholder="0,0" autocomplete="off"></div></div>
       <div class="passo" id="d4"><h2><span class="num">4</span> Horímetro / km e hora</h2>
         <div class="rot" id="leitRot">Horímetro / km da máquina</div>
-        <input type="text" id="leit" class="grande" inputmode="decimal" placeholder="Ex.: 12345,6" autocomplete="off">
+        <input type="text" id="leit" class="grande" inputmode="numeric" placeholder="Ex.: 4.500,1" autocomplete="off">
+        <div class="peq" id="leitMsg">Digite todos os números do painel. A vírgula entra sozinha.</div>
         <div class="info" id="ultHor" style="display:none"></div>
         <div class="rot">Data e hora</div>
         <input type="datetime-local" id="dDh"></div>
@@ -197,7 +198,7 @@
 <script>
 const SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbyKQmd-Ljy8RWci2Cp4vw-U2TDwyIha-HFq5Ax9_nouhrBW_L8EoV9VctYPqfemmaEK/exec';
 const CODIGO = () => 'MIGRAR-2026';
-const VERSAO = 'Comboio v1.5';
+const VERSAO = 'Comboio v1.6';
 const $ = id => document.getElementById(id);
 const LS = { get(k, d) { try { const v = localStorage.getItem(k); return v === null ? d : v; } catch (e) { return d; } },
              set(k, v) { try { localStorage.setItem(k, v); } catch (e) {} } };
@@ -394,7 +395,7 @@ function montarMaquinas() {
         if (eu_) m.value = eu_;
         if (d.comb !== 'Diesel' && (lista.combustiveis || []).indexOf('Diesel') >= 0) { d.comb = 'Diesel'; const cb = () => { $('tIni').dataset.auto = '1'; $('tIni').value = ''; prepTot(); atualizarDist(); }; montarComb($('dComb'), d, cb); cb(); }
       }
-      montarMaquinas(); atualizarDist();
+      fmtLeitCb(); montarMaquinas(); atualizarDist();
     };
     box.appendChild(bt);
   });
@@ -443,7 +444,16 @@ function atualizarDist() {
 $('busca').oninput = montarMaquinas;
 $('opMaq').onchange = atualizarDist;
 $('tIni').oninput = () => { $('tIni').dataset.auto = ''; atualizarDist(); };
-['tFim', 'dLit', 'leit', 'dDh'].forEach(id => { $(id).oninput = atualizarDist; });
+['tFim', 'dLit', 'dDh'].forEach(id => { $(id).oninput = atualizarDist; });
+/* leitura da máquina: só números; no horímetro o último dígito é a casa depois da vírgula */
+function fmtLeitCb() {
+  const el = $('leit'), h = horMaq(d.veic || '');
+  const dg = (el.value || '').replace(/\D/g, '').replace(/^0+(?=\d)/, '').slice(0, 8);
+  el.value = !dg ? '' : (h ? (dg.length === 1 ? '0,' + dg : Number(dg.slice(0, -1)).toLocaleString('pt-BR') + ',' + dg.slice(-1)) : Number(dg).toLocaleString('pt-BR'));
+  el.placeholder = h ? 'Ex.: 4.500,1' : 'Ex.: 80.123';
+  $('leitMsg').textContent = h ? 'Horímetro: digite TODOS os números do painel, inclusive o último (depois da vírgula). A vírgula entra sozinha.' : 'Km: só os km inteiros, sem o número depois da vírgula.';
+}
+$('leit').oninput = () => { fmtLeitCb(); atualizarDist(); };
 
 $('envDist').onclick = async () => {
   const lit = litrosDist();
@@ -673,5 +683,6 @@ try {
 } catch (x) {}
 if ('serviceWorker' in navigator && location.protocol.indexOf('http') === 0) navigator.serviceWorker.register('sw.js').catch(() => {});
 </script>
+<script src="suporte.js"></script>
 </body>
 </html>
