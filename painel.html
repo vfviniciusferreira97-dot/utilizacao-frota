@@ -138,6 +138,23 @@
   .carreg { text-align:center; padding:48px 10px; color:var(--tx3); }
   .nota { font-size:12.5px; color:var(--tx3); margin-top:10px; }
   .peq { font-size:12.5px; color:var(--tx3); text-align:center; margin-top:20px; }
+  /* financeiro: caixa de entrada */
+  .fin .fcab { display:flex; justify-content:space-between; gap:12px; cursor:pointer; align-items:flex-start; }
+  .fin .fcab small { color:var(--tx2); font-size:12.5px; }
+  .fin .fval { text-align:right; white-space:nowrap; } .fin .fval b { font-size:18px; }
+  .fin .al { grid-template-columns:70px 1fr; padding:7px 0; font-size:13.5px; }
+  .fdet { border-top:1px solid var(--linha2); margin-top:10px; padding-top:10px; }
+  .flin { font-family:ui-monospace,Menlo,Consolas,monospace; font-size:13px; background:#F6F8F6; border-radius:8px; padding:8px 10px; margin:8px 0; word-break:break-all; }
+  .flin small { font-family:'IBM Plex Sans',sans-serif; color:var(--tx2); }
+  .fgrid { display:grid; grid-template-columns:repeat(3,1fr); gap:10px 12px; margin-top:10px; }
+  .fgrid label { display:flex; flex-direction:column; gap:4px; font-size:12.5px; color:var(--tx2); font-weight:500; }
+  .fgrid .l2 { grid-column:span 1; } .fgrid .l3 { grid-column:1 / -1; }
+  .fgrid input, .fgrid select, .fgrid textarea { font:inherit; font-size:14.5px; color:var(--tx); padding:8px 10px; border:1px solid #C9D3CD; border-radius:8px; background:#fff; min-width:0; }
+  .fgrid input:disabled, .fgrid select:disabled, .fgrid textarea:disabled { background:#F6F8F6; color:var(--tx2); }
+  .fbot { display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin-top:14px; }
+  .btnOk { font:inherit; font-size:14px; font-weight:600; padding:8px 18px; border-radius:8px; border:0; background:var(--folha); color:#fff; cursor:pointer; }
+  .btnOk:disabled, .fbot .lnk:disabled { opacity:.6; cursor:default; }
+  @media (max-width:640px) { .fgrid { grid-template-columns:1fr 1fr; } .fgrid .l2 { grid-column:1 / -1; } }
   @media (max-width:640px) {
     header { padding:8px 14px; } main { padding:0 14px 48px; }
     .barra { grid-template-columns:1fr; grid-template-areas:"tit" "ctl" "abas"; padding-top:18px; gap:12px; }
@@ -189,6 +206,10 @@
     <section id="secRh" style="display:none">
       <div id="rhCorpo"><div class="carreg">Carregando o painel de RH…</div></div>
     </section>
+
+    <section id="secFin" style="display:none">
+      <div id="finCorpo"><div class="carreg">Carregando a caixa de entrada…</div></div>
+    </section>
   </div>
   <div class="peq" id="versao"></div>
 </main>
@@ -196,7 +217,7 @@
 
 <script>
 const SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbyKQmd-Ljy8RWci2Cp4vw-U2TDwyIha-HFq5Ax9_nouhrBW_L8EoV9VctYPqfemmaEK/exec';
-const VERSAO = 'Painel v1.8';
+const VERSAO = 'Painel v1.9';
 const $ = id => document.getElementById(id);
 const LS = { get(k, d) { try { const v = localStorage.getItem(k); return v === null ? d : v; } catch (e) { return d; } },
              set(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }, del(k) { try { localStorage.removeItem(k); } catch (e) {} } };
@@ -230,16 +251,18 @@ function telas() {
   const ops = [];
   if (sess.perfis.frota) ops.push(['frota', 'Frota']);
   if (sess.perfis.controladoria) ops.push(['ctrl', 'Controladoria']);
+  if (sess.perfis.controladoria) ops.push(['fin', 'Boletos e notas']);
   if (sess.perfis.rh) ops.push(['rh', 'RH']);
   if (!ops.some(o => o[0] === aba)) aba = ops.length ? ops[0][0] : 'frota';
   ops.forEach(o => { const b = document.createElement('button'); b.textContent = o[1]; if (o[0] === aba) b.className = 'sel'; b.onclick = () => { aba = o[0]; LS.set('pn_aba', aba); telas(); carregar(); }; ab.appendChild(b); });
   $('secFrota').style.display = aba === 'frota' ? '' : 'none';
   $('secCtrl').style.display = aba === 'ctrl' ? '' : 'none';
   $('secRh').style.display = aba === 'rh' ? '' : 'none';
+  $('secFin').style.display = aba === 'fin' ? '' : 'none';
   $('mes').style.display = aba === 'frota' ? '' : 'none';
 }
 function encerrar() {
-  sess = { token: '', nome: '', perfis: {} }; dadosFrota = {}; rhDados = {}; ctrl = null;
+  sess = { token: '', nome: '', perfis: {} }; dadosFrota = {}; rhDados = {}; ctrl = null; fin = null;
   ['pn_token', 'pn_nome', 'pn_perfis'].forEach(LS.del);
   telas();
 }
@@ -266,6 +289,7 @@ async function carregar(forcar) {
   if (!sess.token) return;
   if (aba === 'frota') return carregarFrota(forcar);
   if (aba === 'rh') return carregarRh(forcar);
+  if (aba === 'fin') return carregarFin(forcar);
   return carregarCtrl(forcar);
 }
 async function carregarFrota(forcar) {
@@ -282,7 +306,7 @@ async function carregarFrota(forcar) {
   } catch (e) { $('frotaCorpo').innerHTML = '<div class="card carreg">' + esc(navigator.onLine ? e.message : 'Sem internet. O painel precisa de sinal.') + '</div>'; }
 }
 $('mes').onchange = () => { mesSel = $('mes').value; carregarFrota(); };
-$('atualizar').onclick = () => { dadosFrota = {}; ctrl = null; rhDados = {}; rhFolha = {}; rhPc = {}; rhMar = {}; carregar(true); };
+$('atualizar').onclick = () => { dadosFrota = {}; ctrl = null; rhDados = {}; rhFolha = {}; rhPc = {}; rhMar = {}; fin = null; carregar(true); };
 
 /* ---------------- desenho: frota ---------------- */
 function delta(a, b, menorMelhor) {
@@ -964,6 +988,110 @@ function rMarDesenhar(box, m) {
   }
   box.innerHTML = h;
   $('mrMes').onchange = () => { rhMarComp = $('mrMes').value; rMarmitas(box); };
+}
+
+/* ---------------- FINANCEIRO: caixa de entrada de boletos e notas ---------------- */
+let fin = null, finFiltro = LS.get('pn_ffil', 'pend'), finAberto = '';
+async function carregarFin(forcar) {
+  if (fin && !forcar) return desenharFin();
+  $('finCorpo').innerHTML = '<div class="carreg">Carregando a caixa de entrada…</div>';
+  try {
+    const j = await api({ acao: 'finLista' });
+    if (!j.ok) throw new Error(j.msg);
+    fin = j.fin; desenharFin();
+  } catch (e) { $('finCorpo').innerHTML = '<div class="card carreg">' + esc(navigator.onLine ? e.message : 'Sem internet. O painel precisa de sinal.') + '</div>'; }
+}
+const dBrF = s => s ? s.slice(8, 10) + '/' + s.slice(5, 7) + '/' + s.slice(0, 4) : '—';
+function finNivel(a) { return /ATENÇÃO|inválid|Já lançado|Já recebido/i.test(a) ? 'serio' : 'aviso'; }
+function desenharFin() {
+  const f = fin, it = f.itens, hoje = new Date().toISOString().slice(0, 10);
+  const em3 = new Date(Date.now() + 3 * 864e5).toISOString().slice(0, 10);
+  const pend = it.filter(x => x.sit === 'PENDENTE'), apr = it.filter(x => x.sit === 'APROVADO');
+  const golpe = pend.filter(x => /ATENÇÃO/.test(x.alertas)).length, vence = pend.filter(x => x.venc && x.venc <= em3).length;
+  $('gerado').textContent = 'Financeiro · caixa de entrada de ' + 'financeiro@';
+  let h = '<div class="kpis">' + kpiH('Para conferir', nf(pend.length), '<small>' + brl(pend.reduce((s, x) => s + (x.valor || 0), 0), 2) + '</small>') +
+    kpiH('Vencem em até 3 dias', nf(vence), '<small>entre os pendentes</small>', vence > 0) +
+    kpiH('Alerta de golpe', nf(golpe), '<small>CNPJ, banco ou destinatário estranho</small>', golpe > 0) +
+    kpiH('Aprovados, a caminho do Excel', nf(apr.length), '<small>entram no próximo “Importar no financeiro”</small>') + '</div>';
+  const r = f.robo || {};
+  const st = !r.outlook ? 'Falta cadastrar o acesso ao Outlook (Microsoft Entra).' : !r.ligado ? 'Robô desligado: rode finInstalar() no Apps Script.' : 'Robô lendo financeiro@ a cada 15 minutos' + (r.ia ? '.' : ' — sem a chave da IA, PDFs ficam para preencher à mão.');
+  h += '<div class="nota" style="margin:0 0 14px">' + esc(st) + '</div>';
+  const FIL = [['pend', 'Para conferir (' + pend.length + ')'], ['apr', 'Aprovados (' + apr.length + ')'], ['todos', 'Últimos 30 dias']];
+  h += '<div class="subabas">' + FIL.map(s => '<button data-s="' + s[0] + '"' + (s[0] === finFiltro ? ' class="sel"' : '') + '>' + s[1] + '</button>').join('') + '</div>';
+  const lista = finFiltro === 'pend' ? pend : finFiltro === 'apr' ? apr : it;
+  if (!lista.length) h += '<div class="card nada" style="text-align:center;padding:28px">' + (finFiltro === 'pend' ? '✓ Nada para conferir. Os boletos e notas que chegarem no financeiro@ aparecem aqui.' : 'Nada por aqui.') + '</div>';
+  h += lista.map(x => finCard(x, hoje)).join('');
+  $('finCorpo').innerHTML = h;
+  $('finCorpo').querySelectorAll('.subabas button').forEach(b => b.onclick = () => { finFiltro = b.dataset.s; LS.set('pn_ffil', finFiltro); desenharFin(); });
+  $('finCorpo').querySelectorAll('[data-abre]').forEach(b => b.onclick = () => { finAberto = finAberto === b.dataset.abre ? '' : b.dataset.abre; desenharFin(); });
+  $('finCorpo').querySelectorAll('[data-pdf]').forEach(b => b.onclick = () => finPdf(b.dataset.pdf, +b.dataset.k || 0, b));
+  $('finCorpo').querySelectorAll('[data-acao]').forEach(b => b.onclick = () => finAcao(b.dataset.id, b.dataset.acao, b));
+  const fm = $('finForm');
+  if (fm) {
+    const forn = $('fForn'), cat = $('fCat'), sub = $('fSub');
+    forn.onchange = () => { const k = f.fornecedores.find(z => z.nome.toUpperCase() === forn.value.trim().toUpperCase()); if (k) { cat.value = k.cat || ''; finSubs(k.sub); $('fAprop').value = k.aprop || ''; $('fContr').value = k.contr || ''; } };
+    cat.onchange = () => finSubs('');
+  }
+}
+function finSubs(sel) { const s = $('fSub'), l = (fin.categorias[$('fCat').value] || []); s.innerHTML = '<option value=""></option>' + l.map(v => '<option' + (v === sel ? ' selected' : '') + '>' + esc(v) + '</option>').join(''); }
+function finCard(x, hoje) {
+  const aberto = finAberto === x.id, alertas = x.alertas ? x.alertas.split(' · ').filter(Boolean) : [];
+  const tagSit = x.sit === 'PENDENTE' ? '' : '<span class="tag ' + (x.sit === 'APROVADO' ? 'bom' : x.sit === 'IMPORTADO' ? 'bom' : 'aviso') + '">' + esc(x.sit.toLowerCase()) + '</span> ';
+  let h = '<div class="card fin' + (aberto ? ' ab' : '') + '"><div class="fcab" data-abre="' + esc(x.id) + '"><div><b>' + esc(x.forn || x.nomeDoc || 'Sem fornecedor') + '</b><br><small>' + tagSit + esc([x.tipo, x.num ? 'nº ' + x.num : '', x.cat ? x.cat + ' / ' + x.sub : 'sem classificação'].filter(Boolean).join(' · ')) + '</small></div>' +
+    '<div class="fval"><b>' + (x.valor == null ? '—' : brl(x.valor, 2)) + '</b><br><small' + (x.venc && x.venc < hoje ? ' class="ruim"' : '') + '>vence ' + dBrF(x.venc) + '</small></div></div>';
+  if (alertas.length) h += alertas.map(a => '<div class="al ' + finNivel(a) + '"><span class="ic">' + (finNivel(a) === 'serio' ? 'Atenção' : 'Conferir') + '</span><div>' + esc(a.replace(/^ATENÇÃO:\s*/, '')) + '</div></div>').join('');
+  if (!aberto) return h + '</div>';
+  const ed = x.sit === 'PENDENTE';
+  const opt = (arr, v) => arr.map(o => '<option' + (o === v ? ' selected' : '') + ' value="' + esc(o) + '">' + esc(o || '—') + '</option>').join('');
+  const cats = Object.keys(fin.categorias);
+  h += '<div class="fdet"><div class="nota">Recebido ' + esc(x.rec) + ' de ' + esc(x.rem) + ' · “' + esc(x.ass) + '”' + (x.leitura ? ' · lido por ' + esc(x.leitura) : '') + '</div>';
+  if (x.linha) h += '<div class="flin">' + esc(x.linha) + (x.banco ? ' <small>' + esc(x.banco) + '</small>' : '') + '</div>';
+  h += '<div id="finForm" class="fgrid">' +
+    '<label class="l2">Fornecedor<input id="fForn" list="fListaForn" value="' + esc(x.forn) + '"' + (ed ? '' : ' disabled') + '></label>' +
+    '<label>Valor (R$)<input id="fValor" type="number" step="0.01" inputmode="decimal" value="' + (x.valor == null ? '' : x.valor) + '"' + (ed ? '' : ' disabled') + '></label>' +
+    '<label>Vencimento<input id="fVenc" type="date" value="' + esc(x.venc) + '"' + (ed ? '' : ' disabled') + '></label>' +
+    '<label>Categoria<select id="fCat"' + (ed ? '' : ' disabled') + '><option value=""></option>' + opt(cats, x.cat) + (x.cat && cats.indexOf(x.cat) < 0 ? '<option selected>' + esc(x.cat) + '</option>' : '') + '</select></label>' +
+    '<label>Subcategoria<select id="fSub"' + (ed ? '' : ' disabled') + '><option value=""></option>' + opt(fin.categorias[x.cat] || [], x.sub) + (x.sub && (fin.categorias[x.cat] || []).indexOf(x.sub) < 0 ? '<option selected>' + esc(x.sub) + '</option>' : '') + '</select></label>' +
+    '<label>Tipo de apropriação<select id="fAprop"' + (ed ? '' : ' disabled') + '><option value=""></option>' + opt(fin.apropriacoes, x.aprop) + '</select></label>' +
+    '<label>Contrato<select id="fContr"' + (ed ? '' : ' disabled') + '>' + opt(fin.contratos, x.contr) + '</select></label>' +
+    '<label>Documento<select id="fTipo"' + (ed ? '' : ' disabled') + '><option value=""></option>' + opt(fin.tiposDoc, x.tipo) + (x.tipo && fin.tiposDoc.indexOf(x.tipo) < 0 ? '<option selected>' + esc(x.tipo) + '</option>' : '') + '</select></label>' +
+    '<label>Nº do documento<input id="fNum" value="' + esc(x.num) + '"' + (ed ? '' : ' disabled') + '></label>' +
+    '<label>Emissão<input id="fEmi" type="date" value="' + esc(x.emi) + '"' + (ed ? '' : ' disabled') + '></label>' +
+    '<label>Competência DRE <small>(se diferente do vencimento)</small><input id="fComp" type="month" value="' + esc(x.comp) + '"' + (ed ? '' : ' disabled') + '></label>' +
+    '<label class="l3">Descrição<textarea id="fDesc" rows="2"' + (ed ? '' : ' disabled') + '>' + esc(x.desc) + '</textarea></label></div>' +
+    '<datalist id="fListaForn">' + fin.fornecedores.map(z => '<option value="' + esc(z.nome) + '">').join('') + '</datalist>';
+  h += '<div class="fbot">' + (x.docs ? Array.from({ length: x.docs }, (_, k) => '<button class="lnk" data-pdf="' + esc(x.id) + '" data-k="' + k + '">Ver PDF' + (x.docs > 1 ? ' ' + (k + 1) : '') + '</button>').join('') : '<span class="nota">Sem PDF</span>') +
+    '<span style="flex:1"></span>' +
+    (ed ? '<button class="lnk" data-acao="descartar" data-id="' + esc(x.id) + '">Descartar</button><button class="lnk" data-acao="salvar" data-id="' + esc(x.id) + '">Salvar</button><button class="btnOk" data-acao="aprovar" data-id="' + esc(x.id) + '">Aprovar</button>'
+        : (x.sit === 'APROVADO' || x.sit === 'DESCARTADO' || x.sit === 'DUPLICADO' ? '<button class="lnk" data-acao="reabrir" data-id="' + esc(x.id) + '">Voltar para conferir</button>' : '')) +
+    '</div><div class="erro" id="fErro"></div></div>';
+  return h + '</div>';
+}
+async function finAcao(id, acao, btn) {
+  const campos = $('finForm') && acao !== 'reabrir' ? { forn: $('fForn').value, valor: $('fValor').value, venc: $('fVenc').value, cat: $('fCat').value, sub: $('fSub').value,
+    aprop: $('fAprop').value, contr: $('fContr').value, tipo: $('fTipo').value, num: $('fNum').value, emi: $('fEmi').value, comp: $('fComp').value, desc: $('fDesc').value } : {};
+  if (acao === 'descartar' && !confirm('Descartar este lançamento? Ele não vai para a FINANCEIRO_BASE.')) return;
+  btn.disabled = true; const t = btn.textContent; btn.textContent = '…';
+  try {
+    const j = await api({ acao: 'finSalvar', id: id, acao2: acao, campos: campos });
+    if (!j.ok) throw new Error(j.msg);
+    const x = fin.itens.find(z => z.id === id);
+    if (x) { Object.assign(x, campos.forn != null ? { forn: campos.forn, valor: campos.valor === '' ? null : +campos.valor, venc: campos.venc, cat: campos.cat, sub: campos.sub, aprop: campos.aprop, contr: campos.contr, tipo: campos.tipo, num: campos.num, emi: campos.emi, comp: campos.comp, desc: campos.desc } : {}); x.sit = j.sit; }
+    if (acao !== 'salvar') finAberto = '';
+    desenharFin();
+  } catch (e) { const er = $('fErro'); if (er) { er.textContent = e.message; er.style.display = 'block'; } btn.disabled = false; btn.textContent = t; }
+}
+async function finPdf(id, k, btn) {
+  const t = btn.textContent; btn.disabled = true; btn.textContent = 'Abrindo…';
+  const w = window.open('', '_blank');
+  try {
+    const j = await api({ acao: 'finDoc', id: id, k: k });
+    if (!j.ok) throw new Error(j.msg);
+    const bin = atob(j.pdf), u8 = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
+    const url = URL.createObjectURL(new Blob([u8], { type: 'application/pdf' }));
+    if (w) w.location.href = url; else location.href = url;
+  } catch (e) { if (w) w.close(); alert(e.message); }
+  btn.disabled = false; btn.textContent = t;
 }
 
 /* ---------------- início ---------------- */
