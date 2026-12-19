@@ -214,7 +214,7 @@
 <script src="avisos.js"></script>
 <script>
 const SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbyKQmd-Ljy8RWci2Cp4vw-U2TDwyIha-HFq5Ax9_nouhrBW_L8EoV9VctYPqfemmaEK/exec';
-const VERSAO = 'RH v2.1';
+const VERSAO = 'RH v2.2';
 try { localStorage.setItem('migrar_modulo', 'rh'); } catch (e) {}
 const $ = id => document.getElementById(id);
 const LS = { get(k, d) { try { const v = localStorage.getItem(k); return v === null ? d : v; } catch (e) { return d; } },
@@ -227,6 +227,7 @@ let est = { equipe: LS.get('rh_equipe', ''), data: '', sit: {}, he: [], foto: nu
 const iso = d => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
 const SEM = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'];
 function tipoDia(s) {
+  if (lista && (lista.uteis || []).indexOf(s) >= 0) return 'Útil';      // sábado/feriado trabalhado por troca
   if (lista && (lista.feriados || []).indexOf(s) >= 0) return 'Feriado';
   const w = new Date(s + 'T12:00:00').getDay();
   return w === 0 ? 'Domingo' : w === 6 ? 'Sábado' : 'Útil';
