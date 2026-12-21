@@ -149,7 +149,7 @@
     <div id="secMar" class="oculto">
       <div class="passo"><h2>Refeição</h2><div class="dias" id="marRef"></div></div>
       <div class="passo"><h2>Para o dia</h2><div class="dias" id="marDias"></div><div class="peq" id="marDica"></div></div>
-      <div class="passo" id="marBox"><h2>Quantas marmitas?</h2>
+      <div class="passo" id="marBox"><h2 id="mTit">Quantas marmitas?</h2>
         <div class="rot" id="mQtdRot">Da equipe</div>
         <div class="qtd"><button type="button" id="mMenos">−</button><input type="number" id="mQtd" inputmode="numeric" min="0" max="200"><button type="button" id="mMais">+</button></div>
         <div class="peq" id="mSug"></div><div id="mAlerta"></div>
@@ -161,7 +161,7 @@
         <div class="peq">Cada lanche somado tira 1 das marmitas acima.</div></div>
         <div id="mCafeBox"><div class="rot" style="margin-top:12px">Café da manhã (vai junto com o almoço, entregue no mesmo dia)</div>
         <div class="qtd"><button type="button" id="cMenos">−</button><input type="number" id="mCafe" inputmode="numeric" min="0" max="200" value="0"><button type="button" id="cMais">+</button></div>
-        <div class="peq">Já vem com o total de marmitas. Ajuste se nem todos tomam café.</div></div>
+        <div class="peq" id="mCafeDica"></div></div>
         <div class="rot" style="margin-top:12px">Sucos</div>
         <div class="qtd"><button type="button" id="sMenos">−</button><input type="number" id="mSuco" inputmode="numeric" min="0" max="200" value="0"><button type="button" id="sMais">+</button></div>
         <div class="rot" style="margin-top:12px">Observações</div><textarea id="mObs" maxlength="200" rows="2" placeholder="Ex.: 2 sem feijão, 1 sem carne vermelha"></textarea>
@@ -214,7 +214,7 @@
 <script src="avisos.js"></script>
 <script>
 const SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbyKQmd-Ljy8RWci2Cp4vw-U2TDwyIha-HFq5Ax9_nouhrBW_L8EoV9VctYPqfemmaEK/exec';
-const VERSAO = 'RH v2.2';
+const VERSAO = 'RH v2.3';
 try { localStorage.setItem('migrar_modulo', 'rh'); } catch (e) {}
 const $ = id => document.getElementById(id);
 const LS = { get(k, d) { try { const v = localStorage.getItem(k); return v === null ? d : v; } catch (e) { return d; } },
@@ -368,9 +368,9 @@ function montarMar() {
   if (!lista) return;
   if (!mar.ref) mar.ref = 'Almoço';
   const rb = $('marRef'); rb.textContent = '';
-  ['Almoço', 'Jantar'].forEach(r => { const b = document.createElement('button'); b.type = 'button'; b.textContent = r;
-    const sm = document.createElement('small'); sm.textContent = r === 'Almoço' ? 'véspera · com café' : 'até 15h · marmita ou lanche'; b.appendChild(sm);
-    if (r === mar.ref) b.className = 'sel'; b.onclick = () => { mar.ref = r; mar.data = ''; montarMar(); }; rb.appendChild(b); });
+  ['Almoço', 'Jantar', 'Café da manhã'].forEach(r => { const b = document.createElement('button'); b.type = 'button'; b.textContent = r === 'Café da manhã' ? 'Só café' : r;
+    const sm = document.createElement('small'); sm.textContent = r === 'Almoço' ? 'véspera · com café' : r === 'Jantar' ? 'até 15h · marmita ou lanche' : 'véspera · outro restaurante'; b.appendChild(sm);
+    if (r === mar.ref) b.className = 'sel'; b.onclick = () => { if (r !== mar.ref) { $('mRest').value = ''; mar.cafe = null; } mar.ref = r; mar.data = ''; montarMar(); }; rb.appendChild(b); });
   if (!mar.data) mar.data = marPadrao();
   const db_ = $('marDias'); db_.textContent = '';
   const h = new Date();
@@ -382,6 +382,7 @@ function montarMar() {
   let dica = '';
   if (mar.ref === 'Almoço' && mar.data === hojeIso) dica = 'Almoço e café de hoje já foram retirados às 6h. Use só para corrigir.';
   if (mar.ref === 'Jantar' && mar.data === hojeIso && agora.getHours() >= 15) dica = 'Passou das 15h: confirme com o restaurante se ainda dá.';
+  if (mar.ref === 'Café da manhã' && mar.data === hojeIso) dica = 'O café de hoje já foi entregue de manhã. Use só para corrigir.';
   $('marDica').textContent = dica;
   const sem = SEM_MARMITA.indexOf(k_(est.equipe)) >= 0;
   $('marBox').classList.toggle('oculto', sem); $('marSem').classList.toggle('oculto', !sem);
@@ -389,24 +390,30 @@ function montarMar() {
   if (mar.qtd == null) mar.qtd = sug;
   $('mQtd').value = mar.qtd;
   $('mSug').textContent = 'Equipe ' + est.equipe + ': ' + sug + ' pessoa(s) ativas (férias e afastados já fora).';
-  if (!$('mRest').value) $('mRest').value = LS.get('mar_rest_' + est.equipe, '');
+  if (!$('mRest').value) $('mRest').value = LS.get(marChaveRest(), '');
   marConferir();
 }
+const marChaveRest = () => 'mar_rest_' + est.equipe + (mar.ref === 'Café da manhã' ? '_cafe' : '');
+const marChaveCafeSep = () => 'mar_cafesep_' + est.equipe + '_' + mar.data;   // café já pedido à parte para este dia (outro restaurante)
 function marConferir() {
   const q = Math.max(0, Math.round(Number($('mQtd').value) || 0)), x = Math.max(0, Math.round(Number($('mExtra').value) || 0)), sug = marSugestao();
   mar.qtd = q;
   $('mQuemBox').classList.toggle('oculto', x === 0);
-  const comCafe = mar.ref === 'Almoço', comLanche = mar.ref === 'Jantar';
+  const comCafe = mar.ref === 'Almoço', comLanche = mar.ref === 'Jantar', soCafe = mar.ref === 'Café da manhã';
   $('mCafeBox').classList.toggle('oculto', !comCafe);
   $('mLancheBox').classList.toggle('oculto', !comLanche);
+  $('mTit').textContent = soCafe ? 'Quantos cafés da manhã?' : 'Quantas marmitas?';
   $('mQtdRot').textContent = comLanche ? 'Marmitas da equipe' : 'Da equipe';
   const ln = comLanche ? Math.max(0, Math.round(Number($('mLanche').value) || 0)) : 0;
-  if (mar.cafe == null) $('mCafe').value = q + x;
+  const sep = comCafe ? LS.get(marChaveCafeSep(), '') : '';
+  if (mar.cafe == null) $('mCafe').value = sep ? 0 : q + x;
+  $('mCafeDica').textContent = sep ? 'O café deste dia já foi pedido à parte (' + sep + '). Só preencha aqui se quiser trocar aquele pedido.'
+    : 'Já vem com o total de marmitas. Ajuste se nem todos tomam café. Café de outro restaurante? Deixe 0 aqui e peça em “Só café”.';
   const cf = comCafe ? Math.max(0, Math.round(Number($('mCafe').value) || 0)) : 0;
   const su = Math.max(0, Math.round(Number($('mSuco').value) || 0));
-  $('mTotal').textContent = 'Total do pedido: ' + (q + x) + ' marmita(s)' + (x ? ' (' + q + ' da equipe + ' + x + ' extra)' : '') + (ln ? ' · ' + ln + ' lanche(s)' : '') + (cf ? ' · ' + cf + ' café(s) da manhã' : '') + (su ? ' · ' + su + ' suco(s)' : '');
+  $('mTotal').textContent = 'Total do pedido: ' + (q + x) + ' ' + (soCafe ? 'café(s) da manhã' : 'marmita(s)') + (x ? ' (' + q + ' da equipe + ' + x + ' extra)' : '') + (ln ? ' · ' + ln + ' lanche(s)' : '') + (cf ? ' · ' + cf + ' café(s) da manhã' : '') + (su ? ' · ' + su + ' suco(s)' : '');
   const al = $('mAlerta'); al.textContent = ''; al.className = '';
-  if (q + ln > sug) { al.className = 'mar-alerta'; al.textContent = (ln ? 'Marmitas + lanches (' + (q + ln) + ')' : 'Mais marmitas (' + q + ')') + ' do que pessoas na equipe (' + sug + '). Se alguém de fora vai comer, lance como extra.'; }
+  if (q + ln > sug) { al.className = 'mar-alerta'; al.textContent = (ln ? 'Marmitas + lanches (' + (q + ln) + ')' : 'Mais ' + (soCafe ? 'cafés' : 'marmitas') + ' (' + q + ')') + ' do que pessoas na equipe (' + sug + '). Se alguém de fora vai comer, lance como extra.'; }
   else if (cf > q + x) { al.className = 'mar-alerta'; al.textContent = 'Mais cafés (' + cf + ') do que marmitas (' + (q + x) + '). Confira.'; }
   const sem = SEM_MARMITA.indexOf(k_(est.equipe)) >= 0;
   $('bMar').disabled = sem || !(est.equipe && mar.data && (q + x + ln) > 0 && (x === 0 || $('mQuem').value.trim().length >= 3) && q + ln <= sug + 30);
@@ -430,10 +437,18 @@ $('bMar').onclick = async () => {
     cf = mar.ref === 'Almoço' ? Math.max(0, Math.round(Number($('mCafe').value) || 0)) : 0,
     ln = mar.ref === 'Jantar' ? Math.max(0, Math.round(Number($('mLanche').value) || 0)) : 0;
   const d = new Date(mar.data + 'T12:00:00'), dBr = mar.data.split('-').reverse().join('/');
-  const msg = '*Pedido de marmitas – Migrar*\n' + mar.ref + ' de ' + SEM[d.getDay()] + ' ' + dBr + '\nEquipe: ' + est.equipe + ((q + x) || !ln ? '\n' + (ln ? 'Marmitas' : 'Quantidade') + ': *' + (q + x) + '*' +
+  const msg = (mar.ref === 'Café da manhã' ? '*Pedido de café da manhã – Migrar*\n' : '*Pedido de marmitas – Migrar*\n') + mar.ref + ' de ' + SEM[d.getDay()] + ' ' + dBr + '\nEquipe: ' + est.equipe + ((q + x) || !ln ? '\n' + (ln ? 'Marmitas' : 'Quantidade') + ': *' + (q + x) + '*' +
     (x ? ' (' + q + ' da equipe + ' + x + ' extra)' : '') : '') + (ln ? '\nLanches: *' + ln + '*' : '') + (cf ? '\nCafé da manhã: *' + cf + '* (entregar junto, ' + dBr + ')' : '') + (su ? '\nSucos: *' + su + '*' : '') + (obs ? '\nObs.: ' + obs : '') + '\nResponsável: ' + lista.nome + (rest ? '\nRestaurante: ' + rest : '');
   try { window.open('https://wa.me/?text=' + encodeURIComponent(msg), '_blank'); } catch (e) {}
-  if (rest) LS.set('mar_rest_' + est.equipe, rest);
+  if (rest) LS.set(marChaveRest(), rest);
+  if (mar.ref === 'Café da manhã') {
+    LS.set(marChaveCafeSep(), (q + x) > 0 ? (rest || 'outro restaurante') : '');
+    await guardarEEnviar({ id: novoId(), acao: 'marmita', data: mar.data, refeicao: 'Café da manhã', equipe: est.equipe, qtd: q, extras: x, quemExtras: quem, restaurante: rest, sucos: su, obs: obs,
+      resumo: 'Café da manhã ' + est.equipe + ' · ' + dBr + ' · ' + (q + x) + (su ? ' + ' + su + ' suco(s)' : ''), estado: 'pendente' });
+    $('mExtra').value = 0; $('mQuem').value = ''; $('mSuco').value = 0; $('mObs').value = ''; mar.qtd = null; mar.cafe = null; montarMar();
+    return;
+  }
+  if (cf > 0) LS.set(marChaveCafeSep(), '');   // o café foi junto com o almoço: substitui o pedido à parte
   if (ln > 0) {
     try { await filaPut({ id: novoId(), acao: 'marmita', data: mar.data, refeicao: 'Lanche', equipe: est.equipe, qtd: ln, extras: 0, quemExtras: '', restaurante: rest, sucos: 0, obs: '',
                           resumo: 'Lanches ' + est.equipe + ' · jantar ' + dBr + ' · ' + ln, estado: 'pendente' }); } catch (e) {}
