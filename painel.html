@@ -155,6 +155,30 @@
   .btnOk { font:inherit; font-size:14px; font-weight:600; padding:8px 18px; border-radius:8px; border:0; background:var(--folha); color:#fff; cursor:pointer; }
   .btnOk:disabled, .fbot .lnk:disabled { opacity:.6; cursor:default; }
   @media (max-width:640px) { .fgrid { grid-template-columns:1fr 1fr; } .fgrid .l2 { grid-column:1 / -1; } }
+  /* revisões da frota */
+  .rv { display:grid; grid-template-columns:minmax(150px,1.1fr) minmax(200px,2fr) minmax(150px,1fr); gap:6px 22px; align-items:center; padding:16px 0; border-top:1px solid var(--linha2); }
+  .rv:first-of-type { border-top:0; padding-top:4px; }
+  .rv .pl { font-size:17px; font-weight:600; letter-spacing:.02em; }
+  .rv .pl small { display:block; font-size:12.5px; font-weight:400; letter-spacing:0; color:var(--tx2); }
+  .rv .trk { position:relative; height:10px; background:var(--linha2); border-radius:5px; overflow:hidden; }
+  .rv .trk i { position:absolute; left:0; top:0; bottom:0; background:var(--folha); border-radius:5px; }
+  .rv.chegando .trk i { background:#C98A1B; } .rv.vencida .trk i { background:var(--serio); }
+  .rv .lg { display:flex; justify-content:space-between; gap:10px; font-size:12.5px; color:var(--tx3); margin-top:6px; }
+  .rv .lg b { color:var(--tx); font-weight:600; }
+  .rv .lg span { white-space:nowrap; }
+  .rv .st { text-align:right; }
+  .rv .st b { display:block; font-size:19px; font-weight:600; letter-spacing:-.01em; margin-top:4px; }
+  .rv.vencida .st b { color:var(--serio); } .rv.chegando .st b { color:var(--aviso); }
+  .rv .st small { display:block; font-size:12.5px; color:var(--tx3); }
+  .rv .ac { grid-column:1 / -1; display:flex; flex-wrap:wrap; gap:8px; align-items:center; }
+  .rv .ac .lnk { font-size:13px; }
+  .rv .ac span { font-size:12.5px; color:var(--tx3); margin-left:auto; }
+  .rv .tag:not(.serio):not(.aviso):not(.bom) { background:var(--linha2); color:var(--tx2); }
+  .rv .frm { grid-column:1 / -1; background:#F6F8F6; border-radius:10px; padding:12px 14px; }
+  .rv .frm .fgrid { margin-top:0; }
+  .rv.cinza .pl, .rv.cinza .st b { color:var(--tx2); }
+  @media (max-width:420px) { .rv .lg { font-size:11.5px; gap:6px; } }
+  @media (max-width:760px) { .rv { grid-template-columns:1fr auto; } .rv .meio { grid-column:1 / -1; order:3; } .rv .ac { order:4; } .rv .frm { order:5; } .rv .ac span { margin-left:0; width:100%; } }
   @media (max-width:640px) {
     header { padding:8px 14px; } main { padding:0 14px 48px; }
     .barra { grid-template-columns:1fr; grid-template-areas:"tit" "ctl" "abas"; padding-top:18px; gap:12px; }
@@ -199,6 +223,10 @@
       <div id="frotaCorpo"><div class="carreg">Carregando o painel de frota…</div></div>
     </section>
 
+    <section id="secRev" style="display:none">
+      <div id="revCorpo"><div class="carreg">Carregando as revisões…</div></div>
+    </section>
+
     <section id="secCtrl" style="display:none">
       <div id="ctrlCorpo"><div class="carreg">Carregando a controladoria…</div></div>
     </section>
@@ -217,7 +245,7 @@
 
 <script>
 const SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbyKQmd-Ljy8RWci2Cp4vw-U2TDwyIha-HFq5Ax9_nouhrBW_L8EoV9VctYPqfemmaEK/exec';
-const VERSAO = 'Painel v1.9';
+const VERSAO = 'Painel v2.0';
 const $ = id => document.getElementById(id);
 const LS = { get(k, d) { try { const v = localStorage.getItem(k); return v === null ? d : v; } catch (e) { return d; } },
              set(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }, del(k) { try { localStorage.removeItem(k); } catch (e) {} } };
@@ -250,6 +278,7 @@ function telas() {
   const ab = $('abas'); ab.textContent = '';
   const ops = [];
   if (sess.perfis.frota) ops.push(['frota', 'Frota']);
+  if (sess.perfis.frota) ops.push(['rev', 'Revisões']);
   if (sess.perfis.controladoria) ops.push(['ctrl', 'Controladoria']);
   if (sess.perfis.controladoria) ops.push(['fin', 'Boletos e notas']);
   if (sess.perfis.rh) ops.push(['rh', 'RH']);
@@ -259,10 +288,11 @@ function telas() {
   $('secCtrl').style.display = aba === 'ctrl' ? '' : 'none';
   $('secRh').style.display = aba === 'rh' ? '' : 'none';
   $('secFin').style.display = aba === 'fin' ? '' : 'none';
+  $('secRev').style.display = aba === 'rev' ? '' : 'none';
   $('mes').style.display = aba === 'frota' ? '' : 'none';
 }
 function encerrar() {
-  sess = { token: '', nome: '', perfis: {} }; dadosFrota = {}; rhDados = {}; ctrl = null; fin = null;
+  sess = { token: '', nome: '', perfis: {} }; dadosFrota = {}; rhDados = {}; ctrl = null; fin = null; rev = null;
   ['pn_token', 'pn_nome', 'pn_perfis'].forEach(LS.del);
   telas();
 }
@@ -290,6 +320,7 @@ async function carregar(forcar) {
   if (aba === 'frota') return carregarFrota(forcar);
   if (aba === 'rh') return carregarRh(forcar);
   if (aba === 'fin') return carregarFin(forcar);
+  if (aba === 'rev') return carregarRev(forcar);
   return carregarCtrl(forcar);
 }
 async function carregarFrota(forcar) {
@@ -306,7 +337,7 @@ async function carregarFrota(forcar) {
   } catch (e) { $('frotaCorpo').innerHTML = '<div class="card carreg">' + esc(navigator.onLine ? e.message : 'Sem internet. O painel precisa de sinal.') + '</div>'; }
 }
 $('mes').onchange = () => { mesSel = $('mes').value; carregarFrota(); };
-$('atualizar').onclick = () => { dadosFrota = {}; ctrl = null; rhDados = {}; rhFolha = {}; rhPc = {}; rhMar = {}; fin = null; carregar(true); };
+$('atualizar').onclick = () => { dadosFrota = {}; ctrl = null; rhDados = {}; rhFolha = {}; rhPc = {}; rhMar = {}; fin = null; rev = null; carregar(true); };
 
 /* ---------------- desenho: frota ---------------- */
 function delta(a, b, menorMelhor) {
@@ -1092,6 +1123,93 @@ async function finPdf(id, k, btn) {
     if (w) w.location.href = url; else location.href = url;
   } catch (e) { if (w) w.close(); alert(e.message); }
   btn.disabled = false; btn.textContent = t;
+}
+
+/* ---------------- revisões da frota ---------------- */
+let rev = null, revAberto = '';
+const kmF = n => n == null ? '—' : nf(n) + ' km';
+const numKm = v => { const t = String(v || '').replace(/\D/g, ''); return t ? +t : 0; };
+const REV_ORD = { vencida: 0, chegando: 1, semleitura: 2, semdados: 3, emdia: 4, devolvido: 5 };
+async function carregarRev(forcar) {
+  if (rev && !forcar) return desenharRev();
+  $('revCorpo').innerHTML = '<div class="carreg">Carregando as revisões…</div>';
+  try {
+    const j = await api({ acao: 'revisoes' });
+    if (!j.ok) throw new Error(j.msg);
+    rev = j.rev; desenharRev();
+  } catch (e) { $('revCorpo').innerHTML = '<div class="card carreg">' + esc(navigator.onLine ? e.message : 'Sem internet. O painel precisa de sinal.') + '</div>'; }
+}
+function desenharRev() {
+  $('gerado').textContent = 'Revisões · dados de ' + rev.geradoEm;
+  const at = rev.itens.filter(x => x.status !== 'devolvido'), cnt = s => at.filter(x => x.status === s).length;
+  const venc = cnt('vencida'), cheg = cnt('chegando'), sem = cnt('semdados') + cnt('semleitura');
+  let h = '<div class="kpis">';
+  h += kpiH('Revisão vencida', nf(venc), '<small>' + (venc ? 'passaram do km da revisão' : 'nenhum carro passou do km') + '</small>', venc > 0);
+  h += kpiH('Chegando', nf(cheg), '<small>faltam até ' + nf(rev.aviso) + ' km</small>');
+  h += kpiH('Em dia', nf(cnt('emdia')), '<small>de ' + nf(at.length) + ' veículos ativos</small>');
+  h += kpiH('Sem informação', nf(sem), '<small>' + (sem ? 'falta revisão anterior ou km' : 'todos com km e revisão') + '</small>');
+  h += '</div>';
+  const ord = at.slice().sort((a, b) => (REV_ORD[a.status] - REV_ORD[b.status]) || ((a.faltam == null ? 1e9 : a.faltam) - (b.faltam == null ? 1e9 : b.faltam)));
+  h += '<div class="card"><h2>Revisões por veículo</h2><div class="sub">O km atual chega sozinho das leituras do app (fotos de utilização e abastecimentos). Leituras digitadas erradas ficam de fora. Carro sem leitura no app: use “Informar km”.</div>';
+  h += ord.map(revLinha).join('') + '</div>';
+  const dev = rev.itens.filter(x => x.status === 'devolvido');
+  if (dev.length) h += '<div class="nota" style="margin:-6px 0 16px">Fora da lista (devolvidos): ' + dev.map(x => esc(x.placa + ' ' + x.modelo)).join(', ') + '.</div>';
+  h += '<div class="card"><h2>Histórico de revisões</h2><div class="sub">Lançadas pelo painel em “Registrar revisão”.</div>';
+  if (!rev.hist.length) h += '<div class="nada">Nenhuma revisão registrada pelo painel ainda.</div>';
+  else h += '<div class="tab"><table><thead><tr><th>Data</th><th class="tl">Placa</th><th>Km</th><th class="tl">Oficina</th><th>Valor</th><th class="tl">Observação</th><th class="tl">Lançado por</th></tr></thead><tbody>' +
+    rev.hist.map(x => '<tr><td>' + dBrF(x.dia) + '</td><td class="tl">' + esc(x.placa) + '</td><td>' + nf(x.km) + '</td><td class="tl">' + esc(x.oficina || '—') + '</td><td>' + (x.valor ? brl(x.valor, 2) : '—') + '</td><td class="tl">' + esc(x.obs) + '</td><td class="tl">' + esc(x.por) + '</td></tr>').join('') + '</tbody></table></div>';
+  h += '<div class="nota">Para incluir um veículo, mudar o intervalo (padrão 10.000 km) ou marcar como devolvido: aba FROTA_REVISOES da planilha do app.</div></div>';
+  $('revCorpo').innerHTML = h;
+  $('revCorpo').querySelectorAll('[data-rv]').forEach(b => b.onclick = () => { const k = b.dataset.rv; revAberto = revAberto === k ? '' : k; desenharRev(); });
+  $('revCorpo').querySelectorAll('[data-rs]').forEach(b => b.onclick = () => revSalvar(b));
+  const f = $('revCorpo').querySelector('.frm input'); if (f) f.focus();
+}
+function revLinha(x) {
+  const cls = x.status === 'vencida' || x.status === 'chegando' ? x.status : (x.status === 'emdia' ? '' : 'cinza');
+  let tag, grande, linha2;
+  if (x.status === 'vencida') { tag = '<span class="tag serio">Vencida</span>'; grande = 'Passou ' + kmF(-x.faltam); linha2 = 'revisão era aos ' + kmF(x.prox); }
+  else if (x.status === 'chegando') { tag = '<span class="tag aviso">Chegando</span>'; grande = 'Faltam ' + kmF(x.faltam); linha2 = x.previsao ? 'previsão: ' + dBrF(x.previsao) : 'revisão aos ' + kmF(x.prox); }
+  else if (x.status === 'emdia') { tag = '<span class="tag bom">Em dia</span>'; grande = 'Faltam ' + kmF(x.faltam); linha2 = x.previsao ? 'previsão: ' + dBrF(x.previsao) : 'revisão aos ' + kmF(x.prox); }
+  else if (x.status === 'semleitura') { tag = '<span class="tag">Sem km</span>'; grande = 'Sem leitura'; linha2 = 'nenhum km no app; informe o km'; }
+  else { tag = '<span class="tag">Sem cadastro</span>'; grande = 'Sem revisão anterior'; linha2 = 'registre a última revisão feita'; }
+  let meio;
+  if (x.pct != null) meio = '<div class="trk" role="img" aria-label="' + Math.round(x.pct * 100) + '% do intervalo rodado"><i style="width:' + Math.min(100, x.pct * 100).toFixed(1) + '%"></i></div>' +
+    '<div class="lg"><span>última ' + kmF(x.ultKm) + '</span><span>agora <b>' + kmF(x.kmAtual) + '</b></span><span>próxima ' + kmF(x.prox) + '</span></div>';
+  else meio = '<div class="lg" style="margin:0"><span>' + (x.kmAtual != null ? 'agora <b>' + kmF(x.kmAtual) + '</b>' : 'sem km atual') + '</span><span>' + (x.prox != null ? 'próxima ' + kmF(x.prox) : '') + '</span></div>';
+  const origem = x.kmAtual != null ? 'km ' + (/painel/.test(x.kmFonte) ? 'informado no painel' : 'do app') + ' em ' + dBrF(x.kmDia) + (x.rodagem ? ' · roda ~' + nf(x.rodagem) + ' km/dia' : '') + (x.descartadas ? ' · ' + x.descartadas + ' leitura(s) errada(s) ignorada(s)' : '') : '';
+  let h = '<div class="rv ' + cls + '"><div class="pl">' + esc(x.placa) + '<small>' + esc([x.modelo, x.veic].filter(String).join(' · ')) + '</small></div>' +
+    '<div class="meio">' + meio + '</div><div class="st">' + tag + '<b>' + grande + '</b><small>' + esc(linha2) + '</small></div>' +
+    '<div class="ac"><button class="lnk" data-rv="r|' + esc(x.placa) + '">Registrar revisão</button><button class="lnk" data-rv="k|' + esc(x.placa) + '">Informar km</button><span>' + esc(origem) + '</span></div>';
+  if (revAberto === 'r|' + x.placa) h += '<div class="frm"><div class="fgrid">' +
+    '<label>Data da revisão<input type="date" id="rvData" value="' + rev.hoje + '" max="' + rev.hoje + '"></label>' +
+    '<label>Km no painel do carro<input id="rvKm" inputmode="numeric" value="' + (x.kmAtual != null ? nf(x.kmAtual) : '') + '"></label>' +
+    '<label>Oficina<input id="rvOf" maxlength="80"></label>' +
+    '<label>Valor (R$)<input id="rvVal" inputmode="decimal" placeholder="opcional"></label>' +
+    '<label class="l3">Observação<input id="rvObs" maxlength="200" placeholder="opcional: o que foi feito"></label></div>' +
+    '<div class="fbot"><button class="btnOk" data-rs="r|' + esc(x.placa) + '">Salvar revisão</button><button class="lnk" data-rv="r|' + esc(x.placa) + '">Cancelar</button>' +
+    '<span class="nota" style="margin:0">A próxima passa a ser esse km + ' + nf(x.intervalo) + ' km.</span></div><div class="erro" id="rvErro"></div></div>';
+  if (revAberto === 'k|' + x.placa) h += '<div class="frm"><div class="fgrid"><label>Km no painel do carro hoje<input id="rvKm" inputmode="numeric" value=""></label></div>' +
+    '<div class="fbot"><button class="btnOk" data-rs="k|' + esc(x.placa) + '">Salvar km</button><button class="lnk" data-rv="k|' + esc(x.placa) + '">Cancelar</button>' +
+    '<span class="nota" style="margin:0">Vale até chegar uma leitura mais nova pelo app.</span></div><div class="erro" id="rvErro"></div></div>';
+  return h + '</div>';
+}
+async function revSalvar(btn) {
+  const [tipo, placa] = btn.dataset.rs.split('|'), er = $('rvErro'), t = btn.textContent;
+  const km = numKm($('rvKm').value);
+  er.style.display = 'none';
+  if (!km) { er.textContent = 'Digite o km que aparece no painel do carro.'; er.style.display = 'block'; return; }
+  const x = rev.itens.find(i => i.placa === placa);
+  if (tipo === 'r' && x && x.kmAtual != null && km > x.kmAtual + 3000 && !confirm('O km digitado (' + nf(km) + ') está bem acima do último lido (' + nf(x.kmAtual) + '). Confirma?')) return;
+  btn.disabled = true; btn.textContent = 'Salvando…';
+  try {
+    const corpo = tipo === 'r'
+      ? { acao: 'revRegistrar', id: 'R' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), placa, km, data: $('rvData').value, oficina: $('rvOf').value, valor: $('rvVal').value, obs: $('rvObs').value }
+      : { acao: 'revKm', placa, km };
+    const j = await api(corpo);
+    if (!j.ok) throw new Error(j.msg || 'Não foi possível salvar.');
+    if (j.rev) rev = j.rev;
+    revAberto = ''; desenharRev();
+  } catch (e) { er.textContent = navigator.onLine ? e.message : 'Sem internet. Tente de novo com sinal.'; er.style.display = 'block'; btn.disabled = false; btn.textContent = t; }
 }
 
 /* ---------------- início ---------------- */
