@@ -263,19 +263,22 @@ $('enviar').onclick = async () => {
   if (Date.now() - (window.__toqueDuplo || 0) < 4000) return; window.__toqueDuplo = Date.now();   // toque duplo no ENVIAR não cria 2 registros
   const reg = { id: 'U' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7), codigo: CODIGO(), veiculo: sel.veic,
                 momento: sel.mom, leitura: sel.mom === 'SEM_USO' ? 0 : leituraNum(), implemento: (usaImpl() && sel.mom !== 'SEM_USO') ? sel.impl : '', por: $('oper').value, tirada: (sel.mom === 'SEM_USO' || !sel.foto) ? Date.now() : sel.tirada, foto: sel.mom === 'SEM_USO' ? '' : (sel.foto || ''), aparelho: APARELHO, tipoAparelho: TIPO_AP, estado: 'pendente' };
+  reg.cpTit = 'Utilização'; reg.cp = [['Veículo', reg.veiculo], ['Momento', sel.mom === 'INICIO' ? 'Início' : sel.mom === 'SEM_USO' ? 'Não usado hoje' : 'Fim'], ['Leitura', sel.mom === 'SEM_USO' ? '' : $('leit').value + (ehHorim(sel.veic) ? ' h' : ' km')], ['Implemento', reg.implemento], ['Operador', reg.por], ['Foto', sel.mom === 'SEM_USO' ? '' : (reg.foto ? 'enviada' : 'sem foto')]];
   try { await filaPut(reg); } catch (e) { mostrar('⚠️', 'Não consegui guardar no celular', 'Libere espaço no aparelho e tente de novo.'); return; }
   LS.set('uso_ultimo', sel.veic);
   const qual = (sel.mom === 'INICIO' ? 'INÍCIO' : sel.mom === 'SEM_USO' ? 'NÃO USADO HOJE' : 'FIM') + ' · ' + sel.veic;
   sel = { veic: '', mom: '', foto: null, tirada: 0, impl: '' };
   $('prev').style.display = 'none'; $('prev').src = ''; $('arq').value = ''; $('leit').value = ''; $('fotoTxt').textContent = '📷 Tirar a foto'; $('busca').value = '';
   montarVeiculos(); montarImpl(); atualizar();
-  const r = await enviarFila();
-  if (r.alerta) { /* o aviso de conferência de acesso já está na tela */ }
+  cp().enviando();
+  let r = await enviarFila(); for (let k = 0; r.pendentes === -1 && k < 40; k++) { await new Promise(s => setTimeout(s, 700)); r = await enviarFila(); }
+  if (r.recebido) { /* o comprovante já está na tela */ }
   else if (r.pendentes === 0 && r.erros === 0) mostrar('✅', 'Enviado!', qual);
   else if (r.erros > 0) mostrar('⚠️', 'Guardado, mas há um problema', 'Veja o aviso laranja no topo da tela.');
   else mostrar('📥', 'Guardado no celular', qual + '\nSem sinal agora. Vai enviar sozinho quando o celular pegar sinal. Pode continuar trabalhando.');
 };
 
+const cp = () => window.MigrarComprovante || { enviando() {}, recebido() {}, mostrarSeHouver() { return false; }, fechar() {} };   // comprovante de envio (comprovante.js)
 let enviando = false;
 async function enviarFila() {
   if (enviando) return { pendentes: -1, erros: 0 };
@@ -287,10 +290,10 @@ async function enviarFila() {
       if (!navigator.onLine || !API()) break;
       let resp;
       try {
-        const x = await fetch(API(), { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(Object.assign({}, r, { codigo: CODIGO() })) });
+        const x = await fetch(API(), { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(Object.assign({}, r, { codigo: CODIGO(), cp: undefined, cpTit: undefined })) });
         resp = await x.json();
       } catch (e) { break; }                                   // sem sinal: tenta de novo depois
-      if (resp && resp.ok) { await filaDel(r.id); if (resp.alerta) alertas.push(resp.alerta); }
+      if (resp && resp.ok) { await filaDel(r.id); cp().recebido(r, resp); if (resp.alerta) alertas.push(resp.alerta); }
       else if (resp && resp.fatal) { r.estado = 'erro'; r.msg = resp.msg; await filaPut(r); }
       else break;
     }
@@ -298,8 +301,8 @@ async function enviarFila() {
   const resto = await filaTodos();
   const erros = resto.filter(r => r.estado === 'erro').length;
   painelFila(resto);
-  if (alertas.length) mostrar('⚠️', 'Enviado para conferência', alertas[alertas.length - 1]);
-  return { pendentes: resto.length - erros, erros, alerta: alertas.length > 0 };
+  const recebido = cp().mostrarSeHouver();   // o aviso de conferência aparece dentro do comprovante
+  return { pendentes: resto.length - erros, erros, alerta: alertas.length > 0, recebido };
 }
 function painelFila(resto) {
   const f = $('fila'); f.textContent = '';
@@ -370,7 +373,7 @@ montarOperadores(); montarVeiculos(); montarImpl(); atualizar(); rede(); carrega
 notMostrar();
 /* renova o registro do aviso 1x por dia (o token do celular pode mudar) */
 if (window.MigrarAvisos && MigrarAvisos.estado() === 'granted' && LS.get('not_dia', '') !== new Date().toDateString()) setTimeout(() => notRegistrar(false), 4000);
-$('versao').textContent = 'Migrar Soluções · v7.8';
+$('versao').textContent = 'Migrar Soluções · v7.9';
 try {
   localStorage.setItem('migrar_modulo', 'frota');
   navComboio();
@@ -381,6 +384,7 @@ if ('serviceWorker' in navigator && location.protocol.indexOf('http') === 0 && l
   navigator.serviceWorker.register('sw.js').catch(() => {});
 }
 </script>
+<script src="comprovante.js" charset="utf-8"></script>
 <script src="suporte.js"></script>
 </body>
 </html>
