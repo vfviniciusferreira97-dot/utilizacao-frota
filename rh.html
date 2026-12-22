@@ -46,6 +46,7 @@
   .saida { display:flex; align-items:center; justify-content:flex-end; gap:10px; padding:0 0 10px; font-size:16px; color:#8a4b00; font-weight:700; border-bottom:1px solid #eef1ee; }
   .saida input { width:130px; font-size:18px; padding:8px; border:2px solid #e07b00; border-radius:10px; }
   .pessoa.comS { border-bottom:0; }
+  .saida .hn { min-width:72px; font-size:14px; font-weight:600; color:#8a4b00; }
   .legenda { font-size:13px; color:#666; margin:-4px 0 8px; }
   .resumo { font-size:15px; color:#333; background:var(--cinza); border-radius:10px; padding:8px 10px; margin-top:10px; }
   .he { border:2px dashed var(--borda); border-radius:12px; padding:10px; margin-top:8px; font-size:16px; display:flex; justify-content:space-between; gap:8px; align-items:center; }
@@ -218,7 +219,7 @@
 <script src="avisos.js"></script>
 <script>
 const SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbyKQmd-Ljy8RWci2Cp4vw-U2TDwyIha-HFq5Ax9_nouhrBW_L8EoV9VctYPqfemmaEK/exec';
-const VERSAO = 'RH v2.5';
+const VERSAO = 'RH v2.6';
 try { localStorage.setItem('migrar_modulo', 'rh'); } catch (e) {}
 const $ = id => document.getElementById(id);
 const LS = { get(k, d) { try { const v = localStorage.getItem(k); return v === null ? d : v; } catch (e) { return d; } },
@@ -306,9 +307,12 @@ function montarLista() {
     if (est.sit[c.nome] === 'S') {                     // saiu antes: até que horas trabalhou
       l.classList.add('comS');
       const sd = document.createElement('label'); sd.className = 'saida'; sd.textContent = 'Trabalhou até';
-      const t = document.createElement('input'); t.type = 'time'; t.value = est.ate[c.nome] || ''; t.max = fimJornada(est.data);
-      t.oninput = () => { est.ate[c.nome] = t.value; };
-      sd.appendChild(t); box.appendChild(sd);
+      const jo = jornadaApp(est.data, est.equipe);
+      const t = document.createElement('input'); t.type = 'time'; t.value = est.ate[c.nome] || ''; t.min = jo.ini; t.max = jo.fim;
+      const hn = document.createElement('small'); hn.className = 'hn';
+      const conta = () => { hn.textContent = t.value && t.value > jo.ini && t.value < jo.fim ? horasNaoTrab(t.value, jo) + ' a menos' : ''; };
+      t.oninput = () => { est.ate[c.nome] = t.value; conta(); }; conta();
+      sd.appendChild(t); sd.appendChild(hn); box.appendChild(sd);
       if (!t.value) setTimeout(() => t.focus(), 50);
     }
   });
@@ -326,6 +330,18 @@ function montarHe() {
   colabs().forEach(c => { const l = document.createElement('label'); const cb = document.createElement('input'); cb.type = 'checkbox'; cb.value = c.nome;
     l.appendChild(cb); l.appendChild(document.createTextNode(c.nome)); q.appendChild(l); });
   validar();
+}
+/* Jornada 5x2 desde 16/12/2026 — campo 07:00–16:24 (almoço 12:00–13:00); administrativo 07:30–17:36, sexta 16:36 (almoço 12:00–13:30). */
+function jornadaApp(data, equipe) {
+  const d = String(data || ''), adm = /administr|escrit/i.test(String(equipe || ''));
+  if (adm) return { ini: '07:30', almIni: '12:00', almFim: '13:30', fim: new Date(d + 'T12:00:00Z').getUTCDay() === 5 ? '16:36' : '17:36' };
+  return { ini: '07:00', almIni: '12:00', almFim: '13:00', fim: d >= '2026-12-16' ? '16:24' : '16:48' };
+}
+function horasNaoTrab(ate, j) {
+  const mn = s => { const m = /^(\d{1,2}):(\d{2})/.exec(s || ''); return m ? +m[1] * 60 + +m[2] : null; };
+  const a = Math.max(mn(ate), mn(j.ini)), b = mn(j.fim); if (mn(ate) == null || a >= b) return 0;
+  const alm = Math.max(0, Math.min(b, mn(j.almFim)) - Math.max(a, mn(j.almIni)));
+  const m = Math.max(0, b - a - alm); return Math.floor(m / 60) + 'h' + ('0' + (m % 60)).slice(-2);
 }
 function fimJornada(s) { return String(s || '') >= '2026-12-16' ? '16:24' : '16:48'; }   // jornada de 42h (campo até 16:24) a partir de 16/12/2026
 $('bAddHe').onclick = () => { $('heForm').classList.toggle('oculto'); const v = $('heIni').value; if (!v || v === '16:48' || v === '16:24' || v === '07:00') $('heIni').value = tipoDia(est.data) !== 'Útil' ? '07:00' : fimJornada(est.data); };
@@ -364,11 +380,11 @@ $('aCad').onclick = () => irAba('cad');
 $('bEnviar').onclick = async () => {
   const util = tipoDia(est.data) === 'Útil';
   const itens = util ? colabs().map(c => { const s = est.sit[c.nome] || 'P'; return s === 'S' ? { c: c.nome, s, ate: est.ate[c.nome] || '' } : { c: c.nome, s }; }) : [];
-  const fimJ = fimJornada(est.data);
+  const jo = jornadaApp(est.data, est.equipe), fimJ = jo.fim;
   const semHora = itens.filter(i => i.s === 'S' && !i.ate).map(i => i.c);
   if (semHora.length) return mostrar('⏰', 'Falta o horário', 'Informe até que horas trabalhou: ' + semHora.join(', ') + '.');
-  const foraHora = itens.filter(i => i.s === 'S' && (i.ate < '05:00' || i.ate >= fimJ)).map(i => i.c);
-  if (foraHora.length) return mostrar('⏰', 'Confira o horário', 'O horário de saída precisa ser antes do fim do expediente (' + fimJ + '): ' + foraHora.join(', ') + '.');
+  const foraHora = itens.filter(i => i.s === 'S' && (i.ate <= jo.ini || i.ate >= fimJ)).map(i => i.c);
+  if (foraHora.length) return mostrar('⏰', 'Confira o horário', 'O horário de saída precisa ficar entre ' + jo.ini + ' e ' + fimJ + ' (fim do expediente): ' + foraHora.join(', ') + '.');
   const nF = itens.filter(i => 'FAJ'.indexOf(i.s) >= 0).length, nS = itens.filter(i => i.s === 'S').length;
   const reg = { id: novoId(), acao: 'chamada', data: est.data, equipe: est.equipe, itens, he: est.he.slice(), obs: $('obs').value.trim(),
                 resumo: est.equipe + ' · ' + est.data.split('-').reverse().join('/') + (util ? ' · ' + nF + ' ausência(s)' + (nS ? ' · ' + nS + ' saiu antes' : '') : '') + ' · ' + est.he.length + ' HE', estado: 'pendente' };
