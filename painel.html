@@ -245,7 +245,7 @@
 
 <script>
 const SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbyKQmd-Ljy8RWci2Cp4vw-U2TDwyIha-HFq5Ax9_nouhrBW_L8EoV9VctYPqfemmaEK/exec';
-const VERSAO = 'Painel v2.0';
+const VERSAO = 'Painel v2.1';
 const $ = id => document.getElementById(id);
 const LS = { get(k, d) { try { const v = localStorage.getItem(k); return v === null ? d : v; } catch (e) { return d; } },
              set(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }, del(k) { try { localStorage.removeItem(k); } catch (e) {} } };
@@ -785,13 +785,14 @@ function rBarras(box, itens, un, compacto) {
 function rAus(box, r) {
   const k = r.kpi, al = r.atencao.filter(a => /faltas injustificadas|ponto no mesmo dia/.test(a.txt));
   let h = '<div class="kpis">' + kpiH('Faltas injustificadas', nf(k.faltas), rDelta(k.faltas, (r.kpiAnt || {}).faltas, true, r)) + kpiH('Atestados', nf(k.atestados), '<small>dias abonados</small>') + kpiH('Faltas justificadas', nf(k.justificadas), '<small>sem desconto</small>') +
-    kpiH('DSR a descontar', nf(k.dsr), '<small>1ª falta injustificada da semana</small>') + kpiH('Desconto de marmitas', brl(k.desconto), '<small>' + nf(k.marmitas) + ' marmita(s)</small>') + '</div>';
+    kpiH('DSR a descontar', nf(k.dsr), '<small>1ª falta injustificada da semana</small>') + kpiH('Desconto de marmitas', brl(k.desconto), '<small>' + nf(k.marmitas) + ' marmita(s)</small>') +
+    kpiH('Saídas antecipadas', nf(k.saidas || 0), '<small>' + (k.saidas ? hh(k.hSaidas) + ' não trabalhadas' : 'ninguém saiu antes') + '</small>') + '</div>';
   h += '<div class="grade2"><div class="card"><h2>Faltas injustificadas por dia da semana</h2><div class="sub">Concentração na segunda ou na sexta costuma indicar emenda de fim de semana.</div><div id="gDow"></div></div>';
   h += '<div class="card"><h2>Ausências por equipe</h2><div id="gAusEq"></div></div></div>';
-  h += '<div class="card"><h2>Colaboradores com ausência</h2><div class="sub">Ordenado por faltas injustificadas. Em destaque: ' + 3 + ' ou mais faltas na competência.</div><div class="tab"><table><thead><tr><th>Colaborador</th><th class="tl">Equipe</th><th>Faltas</th><th>DSR</th><th>Atestados</th><th>Justif.</th><th>Marmitas (R$)</th><th>Última falta</th></tr></thead><tbody>';
-  if (!r.ausencias.length) h += '<tr><td colspan="8" class="nada">Nenhuma ausência lançada.</td></tr>';
-  r.ausencias.forEach(x => { h += '<tr><td><b>' + esc(x.nome) + '</b></td><td class="tl">' + esc(x.equipe) + '</td><td>' + (x.faltas >= 3 ? '<span class="tag serio">' + x.faltas + '</span>' : nf(x.faltas)) + '</td><td>' + nf(x.dsr) + '</td><td>' + nf(x.atestados) + '</td><td>' + nf(x.justificadas) + '</td><td>' + (x.desconto ? brl(x.desconto) : '—') + '</td><td>' + (x.ultFalta ? dBr(x.ultFalta) : '—') + '</td></tr>'; });
-  h += '</tbody></table></div><div class="nota">Atestado é contado em dias; o motivo e o arquivo ficam só na pasta restrita do RH.</div></div>';
+  h += '<div class="card"><h2>Colaboradores com ausência</h2><div class="sub">Ordenado por faltas injustificadas. Em destaque: ' + 3 + ' ou mais faltas na competência.</div><div class="tab"><table><thead><tr><th>Colaborador</th><th class="tl">Equipe</th><th>Faltas</th><th>DSR</th><th>Atestados</th><th>Justif.</th><th>Saiu antes</th><th>Horas não trab.</th><th>Marmitas (R$)</th><th>Última falta</th></tr></thead><tbody>';
+  if (!r.ausencias.length) h += '<tr><td colspan="10" class="nada">Nenhuma ausência lançada.</td></tr>';
+  r.ausencias.forEach(x => { h += '<tr><td><b>' + esc(x.nome) + '</b></td><td class="tl">' + esc(x.equipe) + '</td><td>' + (x.faltas >= 3 ? '<span class="tag serio">' + x.faltas + '</span>' : nf(x.faltas)) + '</td><td>' + nf(x.dsr) + '</td><td>' + nf(x.atestados) + '</td><td>' + nf(x.justificadas) + '</td><td>' + nf(x.saidas || 0) + '</td><td>' + (x.hSaidas ? hh(x.hSaidas) : '—') + '</td><td>' + (x.desconto ? brl(x.desconto) : '—') + '</td><td>' + (x.ultFalta ? dBr(x.ultFalta) : '—') + '</td></tr>'; });
+  h += '</tbody></table></div><div class="nota">Atestado é contado em dias; o motivo e o arquivo ficam só na pasta restrita do RH. Saída antecipada: horas do horário de saída até o fim do expediente, sem contar o almoço (campo 12:00–13:00, administrativo 12:00–13:30).</div></div>';
   if (al.length) h += rAtencao(al);
   box.innerHTML = h;
   barrasSimples($('gDow'), r.porDiaSemana.filter(d => d.dia !== 'Sáb' || d.faltas).map(d => ({ nm: d.dia, v: d.faltas })), v => nf(v), '');
