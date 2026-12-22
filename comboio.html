@@ -198,7 +198,7 @@
 <script>
 const SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbyKQmd-Ljy8RWci2Cp4vw-U2TDwyIha-HFq5Ax9_nouhrBW_L8EoV9VctYPqfemmaEK/exec';
 const CODIGO = () => 'MIGRAR-2026';
-const VERSAO = 'Comboio v1.7';
+const VERSAO = 'Comboio v1.8';
 const $ = id => document.getElementById(id);
 const LS = { get(k, d) { try { const v = localStorage.getItem(k); return v === null ? d : v; } catch (e) { return d; } },
              set(k, v) { try { localStorage.setItem(k, v); } catch (e) {} } };
@@ -461,6 +461,7 @@ $('envDist').onclick = async () => {
   const reg = { id: 'C' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7), app: 'comboio', acao: 'dist', por: eu(),
                 veiculo: d.veic, operador: $('opMaq').value, combustivel: d.comb, litros: lit, leitura: leitNum($('leit').value), dataHora: $('dDh').value,
                 totIni: comTot() ? (leitNum($('tIni').value) || 0) : '', totFim: comTot() ? leitNum($('tFim').value) : '', estado: 'pendente' };
+  reg.cpTit = 'Comboio · distribuição'; reg.cp = [['Máquina', reg.veiculo], ['Operador da máquina', reg.operador], ['Combustível', reg.combustivel], ['Litros', fmt(reg.litros) + ' L'], ['Leitura', $('leit').value], ['Lançado por', reg.por]];
   try { await filaPut(reg); } catch (x) { mostrar('⚠️', 'Não consegui guardar no celular', 'Libere espaço no aparelho e tente de novo.'); return; }
   const ops = JSON.parse(LS.get('cb_op_maq', '{}')); ops[d.veic] = reg.operador; LS.set('cb_op_maq', JSON.stringify(ops));
   if (comTot()) LS.set('cb_tot_' + d.comb, String(reg.totFim));
@@ -468,8 +469,10 @@ $('envDist').onclick = async () => {
   const qual = reg.veiculo + ' · ' + fmt(lit) + ' L de ' + reg.combustivel;
   d.veic = ''; ['tFim', 'dLit', 'leit', 'busca'].forEach(id => { $(id).value = ''; }); $('opMaq').value = ''; $('tIni').value = ''; $('tIni').dataset.auto = '1';
   $('dDh').value = agoraLocal(); prepTot(); montarMaquinas(); montarTanque(); atualizarDist();
-  const r = await enviarFila();
-  if (r.pendentes === 0 && r.erros === 0) mostrar('✅', 'Distribuição enviada!', qual);
+  cp().enviando();
+  let r = await enviarFila(); for (let k = 0; r.pendentes === -1 && k < 40; k++) { await new Promise(s => setTimeout(s, 700)); r = await enviarFila(); }
+  if (r.recebido) { /* o comprovante já está na tela */ }
+  else if (r.pendentes === 0 && r.erros === 0) mostrar('✅', 'Distribuição enviada!', qual);
   else if (r.erros > 0) mostrar('⚠️', 'Guardado, mas há um problema', 'Veja o aviso laranja no topo da tela.');
   else mostrar('📥', 'Guardado no celular', qual + '\nSem sinal agora. Vai enviar sozinho quando pegar sinal.');
 };
@@ -549,6 +552,7 @@ $('envEnt').onclick = async () => {
   const reg = { id: 'C' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7), app: 'comboio', acao: 'entrada', por: eu(),
                 posto: postoAtual(), combustivel: e.comb, dataHora: $('eDh').value, litros: numBR($('eLit').value), valor: numBR($('eVal').value),
                 nota: ped ? '' : $('nota').value.trim(), pedido: ped, aparelho: APARELHO, foto: e.foto, estado: 'pendente' };
+  reg.cpTit = 'Comboio · entrada no tanque'; reg.cp = [['Posto', reg.posto], ['Combustível', reg.combustivel], ['Litros', fmt(reg.litros) + ' L'], ['Valor', brl(reg.valor)], [reg.pedido ? 'Pedido' : 'Nota', reg.pedido || reg.nota], ['Lançado por', reg.por]];
   try { await filaPut(reg); } catch (x) { mostrar('⚠️', 'Não consegui guardar no celular', 'Libere espaço no aparelho e tente de novo.'); return; }
   LS.set('abast_pedido', '');
   if (lista.saldo && lista.saldo[e.comb]) { lista.saldo[e.comb].litros = Math.round((lista.saldo[e.comb].litros + reg.litros) * 100) / 100; LS.set('cb_lista', JSON.stringify(lista)); }
@@ -556,8 +560,10 @@ $('envEnt').onclick = async () => {
   e.foto = null; ['eLit', 'eVal', 'nota'].forEach(id => { $(id).value = ''; });
   $('eDh').value = agoraLocal(); $('prev').style.display = 'none'; $('prev').src = ''; $('arq').value = ''; $('fotoTxt').textContent = '📷 Tirar a foto da nota';
   montarTanque(); mostrarPedido();
-  const r = await enviarFila();
-  if (r.pendentes === 0 && r.erros === 0) mostrar('✅', 'Entrada no tanque enviada!', qual);
+  cp().enviando();
+  let r = await enviarFila(); for (let k = 0; r.pendentes === -1 && k < 40; k++) { await new Promise(s => setTimeout(s, 700)); r = await enviarFila(); }
+  if (r.recebido) { /* o comprovante já está na tela */ }
+  else if (r.pendentes === 0 && r.erros === 0) mostrar('✅', 'Entrada no tanque enviada!', qual);
   else if (r.erros > 0) mostrar('⚠️', 'Guardado, mas há um problema', 'Veja o aviso laranja no topo da tela.');
   else mostrar('📥', 'Guardado no celular', qual + '\nSem sinal agora. Vai enviar sozinho quando pegar sinal.');
 };
@@ -581,6 +587,7 @@ const filaTodos = () => dbOp('readonly', s => s.getAll());
 const filaPut = o => dbOp('readwrite', s => s.put(o));
 const filaDel = id => dbOp('readwrite', s => s.delete(id));
 
+const cp = () => window.MigrarComprovante || { enviando() {}, recebido() {}, mostrarSeHouver() { return false; }, fechar() {} };   // comprovante de envio (comprovante.js)
 let enviando = false;
 async function enviarFila() {
   if (enviando) return { pendentes: -1, erros: 0 };
@@ -593,11 +600,11 @@ async function enviarFila() {
       let resp;
       try {
         if (!LS.get('cb_token', '')) break;
-        const x = await fetch(SCRIPT_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(Object.assign({}, r, { codigo: CODIGO(), token: LS.get('cb_token', '') })) });
+        const x = await fetch(SCRIPT_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(Object.assign({}, r, { codigo: CODIGO(), token: LS.get('cb_token', ''), cp: undefined, cpTit: undefined })) });
         resp = await x.json();
       } catch (x) { break; }
       if (resp && resp.ok) {
-        await filaDel(r.id); mudou = true;
+        await filaDel(r.id); mudou = true; cp().recebido(r, resp);
         if (resp.proximo && !LS.get('abast_pedido', '')) LS.set('abast_pedido', resp.proximo);
         if (resp.saldo) { lista.saldo = resp.saldo; LS.set('cb_lista', JSON.stringify(lista)); }
       }
@@ -611,7 +618,8 @@ async function enviarFila() {
   painelFila(resto); mostrarPedido(); montarTanque();
   if (!resto.some(r => r.estado !== 'erro') && modo === 'ent') reservar();
   if (mudou) carregarLista();
-  return { pendentes: resto.length - erros, erros };
+  const recebido = cp().mostrarSeHouver();
+  return { pendentes: resto.length - erros, erros, recebido };
 }
 function painelFila(resto) {
   const f = $('fila'); f.textContent = '';
@@ -685,6 +693,7 @@ try {
 } catch (x) {}
 if ('serviceWorker' in navigator && location.protocol.indexOf('http') === 0) navigator.serviceWorker.register('sw.js').catch(() => {});
 </script>
+<script src="comprovante.js" charset="utf-8"></script>
 <script src="suporte.js"></script>
 </body>
 </html>
