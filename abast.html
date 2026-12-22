@@ -117,7 +117,7 @@
 <script>
 const SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbyKQmd-Ljy8RWci2Cp4vw-U2TDwyIha-HFq5Ax9_nouhrBW_L8EoV9VctYPqfemmaEK/exec';
 const CODIGO = () => 'MIGRAR-2026';
-const VERSAO = 'Abastecimento v1.5';
+const VERSAO = 'Abastecimento v1.6';
 const $ = id => document.getElementById(id);
 const LS = { get(k, d) { try { const v = localStorage.getItem(k); return v === null ? d : v; } catch (e) { return d; } },
              set(k, v) { try { localStorage.setItem(k, v); } catch (e) {} } };
@@ -279,6 +279,7 @@ $('enviar').onclick = async () => {
                 posto: postoAtual(), combustivel: sel.comb, pagamento: sel.pag, dataHora: $('dh').value, litros: numBR($('litros').value),
                 valor: numBR($('valor').value), leitura: leitNum(), nota: LS.get('abast_pedido', '') ? '' : $('nota').value.trim(), foto: sel.foto, estado: 'pendente',
                 pedido: LS.get('abast_pedido', ''), aparelho: APARELHO, tipoAparelho: TIPO_AP };
+  reg.cpTit = 'Abastecimento'; reg.cp = [['Veículo', reg.veiculo], ['Posto', reg.posto], ['Combustível', reg.combustivel], ['Litros', String(reg.litros).replace('.', ',') + ' L'], ['Valor', brl(reg.valor)], ['Pagamento', reg.pagamento], [reg.pedido ? 'Pedido' : 'Nota', reg.pedido || reg.nota], ['Leitura', $('leit').value], ['Lançado por', reg.por]];
   try { await filaPut(reg); } catch (e) { mostrar('⚠️', 'Não consegui guardar no celular', 'Libere espaço no aparelho e tente de novo.'); return; }
   LS.set('abast_ultimo', sel.veic); LS.set('abast_pedido', ''); mostrarPedido();
   const qual = (reg.pedido ? 'Pedido ' + reg.pedido + '\n' : '') + reg.veiculo + ' · ' + String(reg.litros).replace('.', ',') + ' L de ' + reg.combustivel + ' · ' + brl(reg.valor);
@@ -286,13 +287,15 @@ $('enviar').onclick = async () => {
   ['litros', 'valor', 'leit', 'nota', 'busca'].forEach(id => { $(id).value = ''; });
   $('dh').value = agoraLocal(); $('prev').style.display = 'none'; $('prev').src = ''; $('arq').value = ''; $('fotoTxt').textContent = '📷 Tirar a foto da nota';
   montarVeiculos(); montarComb(); montarPag(); atualizar();
-  const r = await enviarFila();
-  if (r.alerta) { /* o aviso de conferência de acesso já está na tela */ }
+  cp().enviando();
+  let r = await enviarFila(); for (let k = 0; r.pendentes === -1 && k < 40; k++) { await new Promise(s => setTimeout(s, 700)); r = await enviarFila(); }
+  if (r.recebido) { /* o comprovante já está na tela */ }
   else if (r.pendentes === 0 && r.erros === 0) mostrar('✅', 'Abastecimento enviado!', qual);
   else if (r.erros > 0) mostrar('⚠️', 'Guardado, mas há um problema', 'Veja o aviso laranja no topo da tela.');
   else mostrar('📥', 'Guardado no celular', qual + '\nSem sinal agora. Vai enviar sozinho quando pegar sinal.');
 };
 
+const cp = () => window.MigrarComprovante || { enviando() {}, recebido() {}, mostrarSeHouver() { return false; }, fechar() {} };   // comprovante de envio (comprovante.js)
 let enviando = false;
 async function enviarFila() {
   if (enviando) return { pendentes: -1, erros: 0 };
@@ -303,10 +306,10 @@ async function enviarFila() {
       if (!navigator.onLine) break;
       let resp;
       try {
-        const x = await fetch(SCRIPT_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(Object.assign({}, r, { codigo: CODIGO() })) });
+        const x = await fetch(SCRIPT_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(Object.assign({}, r, { codigo: CODIGO(), cp: undefined, cpTit: undefined })) });
         resp = await x.json();
       } catch (e) { break; }
-      if (resp && resp.ok) { await filaDel(r.id); if (resp.proximo && !LS.get('abast_pedido', '')) LS.set('abast_pedido', resp.proximo); if (resp.alerta) alertas.push(resp.alerta); }
+      if (resp && resp.ok) { await filaDel(r.id); cp().recebido(r, resp); if (resp.proximo && !LS.get('abast_pedido', '')) LS.set('abast_pedido', resp.proximo); if (resp.alerta) alertas.push(resp.alerta); }
       else if (resp && resp.fatal) { r.estado = 'erro'; r.msg = resp.msg; await filaPut(r); }
       else break;
     }
@@ -315,8 +318,8 @@ async function enviarFila() {
   const erros = resto.filter(r => r.estado === 'erro').length;
   painelFila(resto); mostrarPedido();
   if (!resto.some(r => r.estado !== 'erro')) reservar();
-  if (alertas.length) mostrar('⚠️', 'Enviado para conferência', alertas[alertas.length - 1]);
-  return { pendentes: resto.length - erros, erros, alerta: alertas.length > 0 };
+  const recebido = cp().mostrarSeHouver();   // o aviso de conferência aparece dentro do comprovante
+  return { pendentes: resto.length - erros, erros, alerta: alertas.length > 0, recebido };
 }
 function painelFila(resto) {
   const f = $('fila'); f.textContent = '';
@@ -361,6 +364,7 @@ try {
 } catch (e) {}
 if ('serviceWorker' in navigator && location.protocol.indexOf('http') === 0) navigator.serviceWorker.register('sw.js').catch(() => {});
 </script>
+<script src="comprovante.js" charset="utf-8"></script>
 <script src="suporte.js"></script>
 </body>
 </html>
