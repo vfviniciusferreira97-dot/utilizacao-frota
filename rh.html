@@ -37,11 +37,15 @@
   .pessoa .nome { font-size:17px; line-height:1.15; }
   .pessoa .nome small { display:block; font-size:12px; color:#777; }
   .sit { display:flex; gap:4px; flex:none; }
-  .sit button { width:44px; height:42px; font-size:16px; font-weight:800; border-radius:10px; border:2px solid var(--borda); background:#fff; color:#888; }
+  .sit button { width:40px; height:42px; font-size:16px; font-weight:800; border-radius:10px; border:2px solid var(--borda); background:#fff; color:#888; }
   .sit button.sel.P { background:var(--verde); border-color:var(--verde); color:#fff; }
   .sit button.sel.F { background:#c62828; border-color:#c62828; color:#fff; }
   .sit button.sel.A { background:var(--azul); border-color:var(--azul); color:#fff; }
   .sit button.sel.J { background:var(--roxo); border-color:var(--roxo); color:#fff; }
+  .sit button.sel.S { background:#e07b00; border-color:#e07b00; color:#fff; }
+  .saida { display:flex; align-items:center; justify-content:flex-end; gap:10px; padding:0 0 10px; font-size:16px; color:#8a4b00; font-weight:700; border-bottom:1px solid #eef1ee; }
+  .saida input { width:130px; font-size:18px; padding:8px; border:2px solid #e07b00; border-radius:10px; }
+  .pessoa.comS { border-bottom:0; }
   .legenda { font-size:13px; color:#666; margin:-4px 0 8px; }
   .resumo { font-size:15px; color:#333; background:var(--cinza); border-radius:10px; padding:8px 10px; margin-top:10px; }
   .he { border:2px dashed var(--borda); border-radius:12px; padding:10px; margin-top:8px; font-size:16px; display:flex; justify-content:space-between; gap:8px; align-items:center; }
@@ -126,7 +130,7 @@
       <div class="passo"><h2>Dia</h2><div class="dias" id="dias"></div><div class="aviso-dia oculto" id="avDia"></div></div>
 
       <div class="passo" id="pLista"><h2>Quem veio hoje?</h2>
-        <div class="legenda">P presente · F falta · A atestado · J justificada</div>
+        <div class="legenda">P presente · F falta · A atestado · J justificada · S saiu antes (informe até que horas trabalhou)</div>
         <div id="lista"></div>
         <div class="resumo" id="resumo"></div></div>
 
@@ -214,14 +218,14 @@
 <script src="avisos.js"></script>
 <script>
 const SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbyKQmd-Ljy8RWci2Cp4vw-U2TDwyIha-HFq5Ax9_nouhrBW_L8EoV9VctYPqfemmaEK/exec';
-const VERSAO = 'RH v2.4';
+const VERSAO = 'RH v2.5';
 try { localStorage.setItem('migrar_modulo', 'rh'); } catch (e) {}
 const $ = id => document.getElementById(id);
 const LS = { get(k, d) { try { const v = localStorage.getItem(k); return v === null ? d : v; } catch (e) { return d; } },
              set(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }, del(k) { try { localStorage.removeItem(k); } catch (e) {} } };
 
 let lista = JSON.parse(LS.get('rh_lista', 'null'));
-let est = { equipe: LS.get('rh_equipe', ''), data: '', sit: {}, he: [], foto: null };
+let est = { equipe: LS.get('rh_equipe', ''), data: '', sit: {}, ate: {}, he: [], foto: null };
 
 /* ---------- datas ---------- */
 const iso = d => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
@@ -279,7 +283,7 @@ function montarDias() {
     b.textContent = k === 0 ? 'Hoje' : k === 1 ? 'Ontem' : String(d.getDate()).padStart(2, '0') + '/' + String(d.getMonth() + 1).padStart(2, '0');
     const sm = document.createElement('small'); sm.textContent = SEM[d.getDay()]; b.appendChild(sm);
     if (s === est.data) b.className = 'sel';
-    b.onclick = () => { est.data = s; est.sit = {}; const ok = colabs().map(c => c.nome); est.he = est.he.filter(h => ok.indexOf(h.c) >= 0); montarDias(); montarLista(); montarHe(); };
+    b.onclick = () => { est.data = s; est.sit = {}; est.ate = {}; const ok = colabs().map(c => c.nome); est.he = est.he.filter(h => ok.indexOf(h.c) >= 0); montarDias(); montarLista(); montarHe(); };
     box.appendChild(b);
   }
   const td = tipoDia(est.data);
@@ -295,12 +299,21 @@ function montarLista() {
     const n = document.createElement('div'); n.className = 'nome'; n.textContent = c.nome;
     if (c.funcao) { const s = document.createElement('small'); s.textContent = c.funcao; n.appendChild(s); }
     const g = document.createElement('div'); g.className = 'sit';
-    'PFAJ'.split('').forEach(k => { const b = document.createElement('button'); b.type = 'button'; b.textContent = k;
-      b.className = k + (est.sit[c.nome] === k ? ' sel' : ''); b.onclick = () => { est.sit[c.nome] = k; montarLista(); }; g.appendChild(b); });
+    'PFAJS'.split('').forEach(k => { const b = document.createElement('button'); b.type = 'button'; b.textContent = k;
+      b.setAttribute('aria-label', { P: 'Presente', F: 'Falta', A: 'Atestado', J: 'Justificada', S: 'Saiu antes' }[k] + ': ' + c.nome);
+      b.className = k + (est.sit[c.nome] === k ? ' sel' : ''); b.onclick = () => { est.sit[c.nome] = k; if (k !== 'S') delete est.ate[c.nome]; montarLista(); }; g.appendChild(b); });
     l.appendChild(n); l.appendChild(g); box.appendChild(l);
+    if (est.sit[c.nome] === 'S') {                     // saiu antes: até que horas trabalhou
+      l.classList.add('comS');
+      const sd = document.createElement('label'); sd.className = 'saida'; sd.textContent = 'Trabalhou até';
+      const t = document.createElement('input'); t.type = 'time'; t.value = est.ate[c.nome] || ''; t.max = fimJornada(est.data);
+      t.oninput = () => { est.ate[c.nome] = t.value; };
+      sd.appendChild(t); box.appendChild(sd);
+      if (!t.value) setTimeout(() => t.focus(), 50);
+    }
   });
   const v = Object.values(est.sit), cnt = k => v.filter(x => x === k).length;
-  $('resumo').textContent = 'Presentes ' + cnt('P') + ' · Faltas ' + cnt('F') + ' · Atestados ' + cnt('A') + ' · Justificadas ' + cnt('J');
+  $('resumo').textContent = 'Presentes ' + (cnt('P') + cnt('S')) + (cnt('S') ? ' (' + cnt('S') + ' saiu antes)' : '') + ' · Faltas ' + cnt('F') + ' · Atestados ' + cnt('A') + ' · Justificadas ' + cnt('J');
   validar();
 }
 function montarHe() {
@@ -322,7 +335,7 @@ $('bHeOk').onclick = () => {
   if (!quem.length) return mostrar('⚠️', 'Marque quem fez a hora extra', '');
   if (!ini || !fim || ini === fim) return mostrar('⚠️', 'Confira o horário', 'Preencha início e fim.');
   const conflito = quem.filter(c => est.sit[c] && est.sit[c] !== 'P' && tipoDia(est.data) === 'Útil');
-  if (conflito.length) return mostrar('⚠️', 'Não pode', conflito.join(', ') + ' está com falta/atestado neste dia.');
+  if (conflito.length) return mostrar('⚠️', 'Não pode', conflito.join(', ') + ' não ficou o dia todo (falta, atestado ou saiu antes) neste dia.');
   quem.forEach(c => { est.he = est.he.filter(h => h.c !== c); est.he.push({ c, ini, fim, ativ }); });
   $('heFim').value = ''; $('heForm').classList.add('oculto'); montarHe();
 };
@@ -330,7 +343,7 @@ function validar() {
   const util = tipoDia(est.data) === 'Útil';
   $('bEnviar').disabled = !(est.equipe && est.data && (util ? colabs().length > 0 : est.he.length > 0));
 }
-$('equipe').onchange = () => { est.equipe = $('equipe').value; LS.set('rh_equipe', est.equipe); est.sit = {}; est.he = []; montarLista(); montarHe(); montarAtes(); mar.qtd = null; montarMar(); };
+$('equipe').onchange = () => { est.equipe = $('equipe').value; LS.set('rh_equipe', est.equipe); est.sit = {}; est.ate = {}; est.he = []; montarLista(); montarHe(); montarAtes(); mar.qtd = null; montarMar(); };
 $('obs').oninput = validar;
 
 /* ---------- abas ---------- */
@@ -350,12 +363,17 @@ $('aCad').onclick = () => irAba('cad');
 /* ---------- enviar chamada ---------- */
 $('bEnviar').onclick = async () => {
   const util = tipoDia(est.data) === 'Útil';
-  const itens = util ? colabs().map(c => ({ c: c.nome, s: est.sit[c.nome] || 'P' })) : [];
-  const nF = itens.filter(i => i.s !== 'P').length;
+  const itens = util ? colabs().map(c => { const s = est.sit[c.nome] || 'P'; return s === 'S' ? { c: c.nome, s, ate: est.ate[c.nome] || '' } : { c: c.nome, s }; }) : [];
+  const fimJ = fimJornada(est.data);
+  const semHora = itens.filter(i => i.s === 'S' && !i.ate).map(i => i.c);
+  if (semHora.length) return mostrar('⏰', 'Falta o horário', 'Informe até que horas trabalhou: ' + semHora.join(', ') + '.');
+  const foraHora = itens.filter(i => i.s === 'S' && (i.ate < '05:00' || i.ate >= fimJ)).map(i => i.c);
+  if (foraHora.length) return mostrar('⏰', 'Confira o horário', 'O horário de saída precisa ser antes do fim do expediente (' + fimJ + '): ' + foraHora.join(', ') + '.');
+  const nF = itens.filter(i => 'FAJ'.indexOf(i.s) >= 0).length, nS = itens.filter(i => i.s === 'S').length;
   const reg = { id: novoId(), acao: 'chamada', data: est.data, equipe: est.equipe, itens, he: est.he.slice(), obs: $('obs').value.trim(),
-                resumo: est.equipe + ' · ' + est.data.split('-').reverse().join('/') + (util ? ' · ' + nF + ' ausência(s)' : '') + ' · ' + est.he.length + ' HE', estado: 'pendente' };
+                resumo: est.equipe + ' · ' + est.data.split('-').reverse().join('/') + (util ? ' · ' + nF + ' ausência(s)' + (nS ? ' · ' + nS + ' saiu antes' : '') : '') + ' · ' + est.he.length + ' HE', estado: 'pendente' };
   await guardarEEnviar(reg);
-  est.sit = {}; est.he = []; $('obs').value = ''; montarLista(); montarHe();
+  est.sit = {}; est.ate = {}; est.he = []; $('obs').value = ''; montarLista(); montarHe();
 };
 
 /* ---------- marmitas (pedido ao restaurante) ---------- */
