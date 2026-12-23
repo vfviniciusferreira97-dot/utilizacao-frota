@@ -136,6 +136,9 @@
   .chips { display:flex; flex-wrap:wrap; gap:6px; }
   .chips span { font-size:12.5px; background:var(--linha2); color:var(--tx2); border-radius:999px; padding:2px 10px; }
   .carreg { text-align:center; padding:48px 10px; color:var(--tx3); }
+  .ub { display:inline-block; width:54px; height:6px; background:var(--linha2); border-radius:3px; margin-left:8px; vertical-align:2px; position:relative; overflow:hidden; }
+  .ub i { position:absolute; left:0; top:0; bottom:0; background:var(--serie); border-radius:3px; }
+  td.cel small { display:block; color:var(--tx3); font-size:11.5px; }
   .nota { font-size:12.5px; color:var(--tx3); margin-top:10px; }
   .peq { font-size:12.5px; color:var(--tx3); text-align:center; margin-top:20px; }
   /* financeiro: caixa de entrada */
@@ -245,7 +248,7 @@
 
 <script>
 const SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbyKQmd-Ljy8RWci2Cp4vw-U2TDwyIha-HFq5Ax9_nouhrBW_L8EoV9VctYPqfemmaEK/exec';
-const VERSAO = 'Painel v2.2';
+const VERSAO = 'Painel v2.3';
 const $ = id => document.getElementById(id);
 const LS = { get(k, d) { try { const v = localStorage.getItem(k); return v === null ? d : v; } catch (e) { return d; } },
              set(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }, del(k) { try { localStorage.removeItem(k); } catch (e) {} } };
@@ -470,11 +473,12 @@ function comboio(cb) {
 }
 
 /* ================= CONTROLADORIA ================= */
-let ctrl = null, ctrlSub = LS.get('pn_csub', 'resumo'), ctrlMes = '', dreAberto = {}, compFiltro = LS.get('pn_cfil', 'mudou');
-const SUBS = [['resumo', 'Resumo'], ['dre', 'DRE'], ['comp', 'Comparativo de custos'], ['fluxo', 'Fluxo projetado'], ['divida', 'Endividamento'], ['equipes', 'Equipes'], ['forn', 'Fornecedores a segurar'], ['reducao', 'Redução de custos']];
+let ctrlInd = null, ctrl = null, ctrlSub = LS.get('pn_csub', 'resumo'), ctrlMes = '', dreAberto = {}, compFiltro = LS.get('pn_cfil', 'mudou');
+const SUBS = [['resumo', 'Resumo'], ['ind', 'Indicadores'], ['dre', 'DRE'], ['comp', 'Comparativo de custos'], ['fluxo', 'Fluxo projetado'], ['divida', 'Endividamento'], ['equipes', 'Equipes'], ['forn', 'Fornecedores a segurar'], ['reducao', 'Redução de custos']];
 const pct = (v, c) => v == null ? '—' : nf(v * 100, c == null ? 1 : c) + '%';
 const mesNum = (ano, m) => ano + '-' + String(m).padStart(2, '0');
 async function carregarCtrl(forcar) {
+  if (forcar) ctrlInd = null;
   if (ctrl && !forcar) return desenharCtrl();
   $('ctrlCorpo').innerHTML = '<div class="carreg">Carregando a controladoria…</div>';
   try {
@@ -503,8 +507,101 @@ function desenharCtrl() {
   if ($('cMes')) $('cMes').onchange = async () => { ctrlMes = $('cMes').value; if (ctrlSub === 'comp') { await carregarCtrl(true); } else desenharCtrl(); };
   const box = $('cSub');
   try {
-    ({ resumo: cResumo, dre: cDre, comp: cComp, fluxo: cFluxo, divida: cDivida, equipes: cEquipes, forn: cForn, reducao: cReducao }[ctrlSub] || cResumo)(box, d, c);
+    ({ resumo: cResumo, ind: cInd, dre: cDre, comp: cComp, fluxo: cFluxo, divida: cDivida, equipes: cEquipes, forn: cForn, reducao: cReducao }[ctrlSub] || cResumo)(box, d, c);
   } catch (e) { box.innerHTML = '<div class="card">Não consegui montar esta parte: ' + esc(e.message) + '</div>'; }
+}
+/* ---------- Controladoria · Indicadores de eficiência ---------- */
+async function cInd(box, d) {
+  if (!ctrlInd) {
+    box.innerHTML = '<div class="carreg">Calculando os indicadores…</div>';
+    try { const j = await api({ acao: 'ctrlIndicadores' }); if (!j.ok) throw new Error(j.msg); ctrlInd = j.ind || {}; }
+    catch (e) { box.innerHTML = '<div class="card carreg">' + esc(navigator.onLine ? e.message : 'Sem internet. O painel precisa de sinal.') + '</div>'; return; }
+    if (ctrlSub !== 'ind' || !document.body.contains(box)) return;
+  }
+  const r = ctrlInd;
+  if (r.vazio) { box.innerHTML = '<div class="card nada">' + esc(r.msg || 'Sem dados.') + '</div>'; return; }
+  const F = r.fechado, kF = r.meses[F - 1], iF = F - 1, mq = r.maquinas || { porMes: [], lista: [] };
+  const acha = re => r.grupos.find(g => !g.total && re.test(g.rot)), achaR = re => r.resultados.find(g => re.test(g.rot));
+  const gPes = acha(/pessoal/i), gOp = acha(/operacional/i), gTot = r.grupos.find(g => g.total), rEb = achaR(/ebit/i), rLl = achaR(/lucro l/i);
+  const lFolha = gPes ? gPes.linhas.find(l => /folha/i.test(l.rot)) : null;
+  const mF = mq.porMes.find(m => m.comp === kF) || null;
+  const mM = mq.porMes.slice().reverse().find(m => m.medidas > 0) || null;          // último mês com horímetro
+  const sub = (a, b) => '<small>' + nomeMes(kF) + ' · ano ' + pct(b) + '</small>';
+  let h = '<div class="barra2"><span class="nota" style="margin:0">Mês de referência: <b>' + nomeMes(kF) + '</b> (último fechado no DRE). Calculado às ' + esc(r.geradoEm) + ' · controladoria publicada em ' + esc(r.publicadoEm || '') + '.</span></div>';
+  h += '<div class="kpis">';
+  h += kpiH('Faturamento por máquina ativa', brl(mF ? mF.porMaquina : null), '<small>' + (mF ? nf(mF.ativas) + ' máquinas · receita ' + brl(mF.receita) : 'sem dados de máquina') + '</small>');
+  h += kpiH('Horas efetivas por máquina', mM && mM.horasMaq != null ? nf(mM.horasMaq, 1) + ' h' : '—', '<small>' + (mM ? nomeMes(mM.comp) + (mM.parcial ? ' (até hoje)' : '') + ' · ' + nf(mM.horas) + ' h em ' + mM.medidas + ' máq.' : 'sem leitura de horímetro') + '</small>');
+  h += kpiH('Utilização das máquinas', mM ? pct(mM.utilizacao, 0) : '—', '<small>horas ÷ (' + nf(mq.jornadaH, 1) + ' h × dias úteis)</small>', mM && mM.utilizacao < 0.5);
+  h += kpiH('Folha ÷ faturamento', pct(lFolha ? lFolha.pct[iF] : null), sub(0, lFolha ? lFolha.ano : null));
+  h += kpiH('Pessoal ÷ faturamento', pct(gPes ? gPes.pct[iF] : null), sub(0, gPes ? gPes.ano : null));
+  h += kpiH('Operacional ÷ faturamento', pct(gOp ? gOp.pct[iF] : null), sub(0, gOp ? gOp.ano : null));
+  h += kpiH('Custos ÷ faturamento', pct(gTot ? gTot.pct[iF] : null), sub(0, gTot ? gTot.ano : null), gTot && gTot.pct[iF] > 0.9);
+  h += kpiH('Margem EBIT', pct(rEb ? rEb.pct[iF] : null), sub(0, rEb ? rEb.ano : null), rEb && rEb.pct[iF] < 0);
+  h += '</div>';
+
+  /* peso das categorias */
+  const cols = r.meses.slice(0, F);
+  const cel = (v, ref, custo) => {
+    if (v == null) return '<td class="nd">—</td>';
+    let cl = '';
+    if (ref != null && Math.abs(v - ref) >= 0.02) cl = ((v > ref) === custo) ? 'ruim' : 'bom';
+    return '<td' + (cl ? ' class="' + cl + '"' : '') + '>' + nf(v * 100, 1) + '%</td>';
+  };
+  h += '<div class="card"><h2>Peso das categorias sobre o faturamento — ' + esc(r.ano) + '</h2><div class="sub">Cada grupo e linha do DRE dividido pela receita bruta do mesmo mês. Verde ou vermelho: 2 pontos ou mais abaixo/acima da média do ano. Toque num grupo para abrir as linhas.</div><div class="tab"><table class="dre"><thead><tr><th>Categoria</th>' + cols.map(m => '<th' + (m === kF ? ' class="cs"' : '') + '>' + MESES[+m.slice(5, 7) - 1] + '</th>').join('') + '<th>Ano</th></tr></thead><tbody>';
+  h += '<tr class="res"><td>Receita bruta (R$)</td>' + cols.map((m, i) => '<td' + (m === kF ? ' class="cs"' : '') + '>' + curtoS(r.receita[i]) + '</td>').join('') + '<td>' + curtoS(r.receita.slice(0, F).reduce((s, v) => s + (v || 0), 0)) + '</td></tr>';
+  r.grupos.forEach((g, gi) => {
+    const ab = !!dreAberto['ind' + gi], temL = g.linhas.length > 0;
+    h += '<tr class="grp" data-g="' + gi + '"><td>' + (temL ? (ab ? '− ' : '+ ') : '') + esc(g.rot.charAt(0) + g.rot.slice(1).toLowerCase()) + '</td>' + cols.map((m, i) => cel(g.pct[i], g.ano, true)).join('') + '<td><b>' + pct(g.ano) + '</b></td></tr>';
+    if (ab) g.linhas.forEach(l => { h += '<tr class="lin"><td>' + esc(l.rot) + '</td>' + cols.map((m, i) => cel(l.pct[i], l.ano, true)).join('') + '<td>' + pct(l.ano) + '</td></tr>'; });
+  });
+  r.resultados.forEach(g => { h += '<tr class="res"><td>' + esc(g.rot.charAt(0) + g.rot.slice(1).toLowerCase()) + '</td>' + cols.map((m, i) => cel(g.pct[i], g.ano, false)).join('') + '<td>' + pct(g.ano) + '</td></tr>'; });
+  h += '</tbody></table></div><div class="nota">Só meses fechados (jan a ' + MESES[F - 1] + '). Linhas abaixo de 0,2% do faturamento do ano ficam de fora do detalhe.</div></div>';
+
+  const topL = [];
+  r.grupos.forEach(g => { if (!/dedu|irpj|csll/i.test(g.rot)) g.linhas.forEach(l => topL.push({ nm: l.rot, v: l.ano || 0, tip: g.rot + '\n' + l.rot + '\n' + nomeMes(kF) + ': ' + pct(l.pct[iF]) + ' · ano: ' + pct(l.ano) })); });
+  h += '<div class="grade2"><div class="card"><h2>Grupos no ano</h2><div class="sub">Acumulado jan a ' + MESES[F - 1] + ' ÷ receita bruta do período.</div><div id="gIndG"></div></div>';
+  h += '<div class="card"><h2>Maiores linhas de custo no ano</h2><div class="sub">As 10 linhas que mais pesam no faturamento.</div><div id="gIndL"></div></div></div>';
+
+  /* máquinas por mês */
+  h += '<div class="card"><h2>Máquinas: faturamento e horas</h2><div class="sub">Máquina ativa = ' + esc(mq.tipos) + ' com abastecimento ou registro de uso no mês. Horas efetivas pelo horímetro informado no app (abastecimento, comboio e utilização).</div><div class="tab"><table><thead><tr><th>Mês</th><th>Ativas</th><th>Com horímetro</th><th>Horas efetivas</th><th>Horas por máquina</th><th>Utilização</th><th>Faturamento</th><th>R$ por máquina ativa</th><th>R$ por hora-máquina</th></tr></thead><tbody>';
+  mq.porMes.slice().reverse().forEach(m => {
+    const pj = !m.realizado;
+    h += '<tr><td><b>' + nomeMes(m.comp) + '</b>' + (m.parcial ? ' <small>(até hoje)</small>' : '') + '</td><td>' + nf(m.ativas) + '</td><td>' + nf(m.medidas) + '</td><td>' + (m.horas ? nf(m.horas, 1) : '<span class="nd">—</span>') + '</td><td>' + (m.horasMaq != null ? nf(m.horasMaq, 1) : '<span class="nd">—</span>') + '</td><td>' + (m.utilizacao != null ? pct(m.utilizacao, 0) : '<span class="nd">—</span>') + '</td>' +
+      '<td class="' + (pj ? 'pj' : '') + '">' + brl(m.receita) + (pj && m.receita ? ' <small>proj.</small>' : '') + '</td><td class="' + (pj ? 'pj' : '') + '">' + brl(m.porMaquina) + '</td><td class="' + (pj ? 'pj' : '') + '">' + (m.porHora && m.medidas === m.ativas ? brl(m.porHora) : '<span class="nd" title="Precisa de horímetro de todas as máquinas ativas">—</span>') + '</td></tr>';
+  });
+  h += '</tbody></table></div><div class="nota">Em cinza: receita ainda projetada (mês não fechado no DRE). R$ por hora-máquina só aparece quando todas as máquinas ativas do mês têm horímetro — senão a conta fica inflada.</div></div>';
+
+  /* horas por máquina */
+  const ms = mq.porMes.map(m => m.comp).filter(k => mq.lista.some(x => x.porMes[k])).reverse();
+  const ultM = ms[0];
+  const lista = mq.lista.slice().sort((a, b) => ((b.porMes[ultM] || {}).horas || -1) - ((a.porMes[ultM] || {}).horas || -1));
+  h += '<div class="card"><h2>Horas efetivas por máquina</h2><div class="sub">Soma das diferenças entre leituras seguidas do horímetro. Utilização = horas ÷ (' + nf(mq.jornadaH, 1) + ' h × dias úteis do mês). Frente = a mais lançada no mês.</div><div class="tab"><table><thead><tr><th>Máquina</th>' + ms.map(k => '<th>' + nomeMes(k) + '</th>').join('') + '<th>Leituras fora</th></tr></thead><tbody>';
+  lista.forEach(x => {
+    h += '<tr><td><b>' + esc(x.id) + '</b></td>' + ms.map(k => {
+      const p = x.porMes[k];
+      if (!p) return '<td class="nd">—</td>';
+      if (!(p.horas > 0.5)) return '<td class="cel"><span class="nd">sem horímetro</span><small>' + esc(p.frente || '') + ' · ' + p.dias + ' dia' + (p.dias > 1 ? 's' : '') + '</small></td>';
+      const u = p.utilizacao || 0;
+      return '<td class="cel"><b>' + nf(p.horas, 1) + ' h</b> <span class="' + (u < 0.4 ? 'ruim' : '') + '">' + pct(u, 0) + '</span><span class="ub"><i style="width:' + Math.min(100, u * 100) + '%"></i></span><small>' + esc(p.frente || '') + ' · ' + p.dias + ' dia' + (p.dias > 1 ? 's' : '') + ' com registro</small></td>';
+    }).join('') + '<td>' + (x.descartadas ? '<span class="tag aviso">' + x.descartadas + '</span>' : '0') + '</td></tr>';
+  });
+  if (!lista.length) h += '<tr><td colspan="9" class="nada">Nenhuma máquina com registro no app.</td></tr>';
+  h += '</tbody></table></div><div class="nota">Leitura digitada sem a vírgula (22520 em vez de 2252,0) é corrigida automaticamente. “Leituras fora” = saltos impossíveis (mais de 14 h por dia), que ficam fora da conta — vale conferir no app.</div></div>';
+
+  /* por equipe */
+  const E = r.equipes;
+  if (E && E.linhas && E.linhas.length) {
+    h += '<div class="card"><h2>Faturamento por máquina, por equipe — ' + nomeMes(E.comp) + '</h2><div class="sub">Receita da equipe (resultado por contrato) ÷ máquinas que trabalharam nela no mês (pela frente mais lançada de cada máquina).</div><div class="tab"><table><thead><tr><th>Equipe</th><th>Receita bruta</th><th>Máquinas</th><th class="tl">Quais</th><th>R$ por máquina</th><th>Horas</th><th>R$ por hora</th><th>Margem EBIT</th></tr></thead><tbody>';
+    E.linhas.slice().sort((a, b) => (b.porMaquina || 0) - (a.porMaquina || 0)).forEach(e => {
+      h += '<tr><td><b>' + esc(e.equipe) + '</b></td><td>' + brl(e.receita) + '</td><td>' + (e.maquinas || '<span class="nd">0</span>') + '</td><td class="tl"><small>' + esc(e.ids.join(', ')) + '</small></td><td>' + (e.porMaquina ? brl(e.porMaquina) : '<span class="nd">—</span>') + '</td><td>' + (e.horas ? nf(e.horas, 1) : '<span class="nd">—</span>') + '</td><td>' + (e.porHora ? brl(e.porHora) : '<span class="nd">—</span>') + '</td><td class="' + (e.margem < 0 ? 'neg' : '') + '">' + pct(e.margem) + '</td></tr>';
+    });
+    h += '</tbody></table></div><div class="nota">Equipes sem máquina própria (manuais) aparecem com “—”.</div></div>';
+  }
+  h += '<div class="card"><h2>Como ler</h2><div class="sub" style="margin:0">Dados de máquina existem desde ' + nomeMes(mq.desde) + ', quando o app entrou em uso. A hora efetiva depende do operador informar o horímetro: quanto mais leituras (início e fim do dia na Utilização), mais preciso fica o número. Faturamento por máquina usa a receita bruta da empresa toda — é um indicador de produtividade do parque, não da máquina isolada.</div></div>';
+  box.innerHTML = h;
+  box.querySelectorAll('tr.grp[data-g]').forEach(tr => tr.onclick = () => { const k = 'ind' + tr.dataset.g; dreAberto[k] = !dreAberto[k]; cInd(box, d); });
+  barrasSimples($('gIndG'), r.grupos.filter(g => !g.total).map(g => ({ nm: g.rot.charAt(0) + g.rot.slice(1).toLowerCase(), v: g.ano || 0, tip: g.rot + '\n' + nomeMes(kF) + ': ' + pct(g.pct[iF]) + ' · ano: ' + pct(g.ano) })), v => pct(v), 'Sem DRE fechado.');
+  barrasSimples($('gIndL'), topL.sort((a, b) => b.v - a.v).slice(0, 10), v => pct(v), 'Sem linhas.');
 }
 function linhaDre(dre, re) { return dre ? dre.linhas.find(l => re.test(l.chave)) : null; }
 function valMes(l, k) { if (!l) return null; const m = +k.slice(5, 7); return l.meses[m - 1]; }
