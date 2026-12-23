@@ -245,7 +245,7 @@
 
 <script>
 const SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbyKQmd-Ljy8RWci2Cp4vw-U2TDwyIha-HFq5Ax9_nouhrBW_L8EoV9VctYPqfemmaEK/exec';
-const VERSAO = 'Painel v2.1';
+const VERSAO = 'Painel v2.2';
 const $ = id => document.getElementById(id);
 const LS = { get(k, d) { try { const v = localStorage.getItem(k); return v === null ? d : v; } catch (e) { return d; } },
              set(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }, del(k) { try { localStorage.removeItem(k); } catch (e) {} } };
@@ -337,7 +337,7 @@ async function carregarFrota(forcar) {
   } catch (e) { $('frotaCorpo').innerHTML = '<div class="card carreg">' + esc(navigator.onLine ? e.message : 'Sem internet. O painel precisa de sinal.') + '</div>'; }
 }
 $('mes').onchange = () => { mesSel = $('mes').value; carregarFrota(); };
-$('atualizar').onclick = () => { dadosFrota = {}; ctrl = null; rhDados = {}; rhFolha = {}; rhPc = {}; rhMar = {}; fin = null; rev = null; carregar(true); };
+$('atualizar').onclick = () => { dadosFrota = {}; ctrl = null; rhDados = {}; rhFolha = {}; rhPc = {}; rhMar = {}; fin = null; rev = null; rhInd = null; rhAniv = null; carregar(true); };
 
 /* ---------------- desenho: frota ---------------- */
 function delta(a, b, menorMelhor) {
@@ -697,7 +697,7 @@ function barrasSimplesSinal(box, itens) {
 
 /* ================= RH ================= */
 let rhDados = {}, rhComp = '', rhSub = LS.get('pn_rsub', 'resumo');
-const RSUBS = [['resumo', 'Resumo'], ['aus', 'Faltas e atestados'], ['he', 'Horas extras'], ['quadro', 'Quadro de pessoal'], ['ponto', 'Ponto'], ['cham', 'Chamada diária'], ['mar', 'Marmitas'], ['folha', 'Folha de pagamento'], ['pc', 'Custo por pessoa']];
+const RSUBS = [['resumo', 'Resumo'], ['aus', 'Faltas e atestados'], ['he', 'Horas extras'], ['quadro', 'Quadro de pessoal'], ['ponto', 'Ponto'], ['cham', 'Chamada diária'], ['mar', 'Marmitas'], ['folha', 'Folha de pagamento'], ['pc', 'Custo por pessoa'], ['ind', 'Indicadores'], ['aniv', 'Aniversários']];
 const dBr = s => s ? s.slice(8, 10) + '/' + s.slice(5, 7) : '';
 const hh = v => v == null ? '—' : nf(v, v % 1 ? 1 : 0) + ' h';
 async function carregarRh(forcar) {
@@ -715,7 +715,7 @@ async function carregarRh(forcar) {
 function desenharRh(r) {
   $('gerado').textContent = 'RH · dados de ' + r.geradoEm + (r.fonte === 'Excel' ? ' · competência do grupo de WhatsApp (Excel)' : '');
   let h = '<div class="subabas">' + RSUBS.map(s => '<button data-s="' + s[0] + '"' + (s[0] === rhSub ? ' class="sel"' : '') + '>' + s[1] + '</button>').join('') + '</div>';
-  if (['folha', 'pc', 'mar'].indexOf(rhSub) < 0) h += '<div class="barra2"><label>Competência <select id="rMes">' + (r.comps || [r.comp]).map(c => '<option value="' + c + '"' + (c === r.comp ? ' selected' : '') + '>' + nomeMes(c) + '</option>').join('') + '</select></label>' +
+  if (['folha', 'pc', 'mar', 'ind', 'aniv'].indexOf(rhSub) < 0) h += '<div class="barra2"><label>Competência <select id="rMes">' + (r.comps || [r.comp]).map(c => '<option value="' + c + '"' + (c === r.comp ? ' selected' : '') + '>' + nomeMes(c) + '</option>').join('') + '</select></label>' +
     '<span class="nota" style="margin:0">' + dBr(r.ini) + ' a ' + dBr(r.fim) + (r.aberta ? ' · em aberto, dados até ' + dBr(r.ate) : ' · fechada') + ' · ' + r.diasUteis + ' dias úteis</span></div>';
   h += '<div id="rSub"></div>';
   $('rhCorpo').innerHTML = h;
@@ -725,6 +725,8 @@ function desenharRh(r) {
   if (rhSub === 'folha') { $('gerado').textContent = 'RH · folha de pagamento (extratos da contabilidade)'; return rFolha(box); }
   if (rhSub === 'pc') { $('gerado').textContent = 'RH · custo por pessoa (folha + controladoria)'; return rPerCapita(box); }
   if (rhSub === 'mar') { $('gerado').textContent = 'RH · marmitas (pedidos do app)'; return rMarmitas(box); }
+  if (rhSub === 'ind') return rIndicadores(box);
+  if (rhSub === 'aniv') return rAniversarios(box);
   try { ({ resumo: rResumo, aus: rAus, he: rHe, quadro: rQuadro, ponto: rPonto, cham: rCham }[rhSub] || rResumo)(box, r); }
   catch (e) { box.innerHTML = '<div class="card">Não consegui montar esta parte: ' + esc(e.message) + '</div>'; }
 }
@@ -977,6 +979,92 @@ function rPcDesenhar(box, f) {
   const ms = f.meses.filter(m => m.comDre);
   rBarras($('gPcTot'), ms.map(m => ({ rot: nomeMes(m.comp).slice(0, 3), v: m.pp.total, parcial: m.comp !== f.comp, tip: nomeMes(m.comp) + '\n' + brl(m.pp.total) + ' por pessoa\n' + nf(m.pessoas) + ' pessoas' })), 'R$', true);
   barrasSimples($('gPcComp'), f.itens.filter(it => pp[it[0]] > 0).map(it => ({ nm: it[1], v: pp[it[0]] })).sort((x, y) => y.v - x.v), brl, 'Sem dados.');
+}
+
+/* ---------- RH · indicadores (turnover, absenteísmo, tempo de casa, experiência) ---------- */
+let rhInd = null, rhAniv = null;
+const DSEM = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'];
+const diaSem = s => DSEM[new Date(s + 'T12:00:00Z').getUTCDay()];
+async function rIndicadores(box, forcar) {
+  if (rhInd && !forcar) return rIndDesenhar(box, rhInd);
+  box.innerHTML = '<div class="carreg">Calculando os indicadores…</div>';
+  try { const j = await api({ acao: 'rhIndicadores' }); if (!j.ok) throw new Error(j.msg); rhInd = j.ind; rIndDesenhar(box, rhInd); }
+  catch (e) { box.innerHTML = '<div class="card carreg">' + esc(navigator.onLine ? e.message : 'Sem internet. O painel precisa de sinal.') + '</div>'; }
+}
+function rIndDesenhar(box, d) {
+  $('gerado').textContent = 'RH · indicadores · dados de ' + d.geradoEm;
+  const T = d.turnover, fech = T.filter(x => !x.parcial), ult = fech[fech.length - 1] || T[T.length - 1], a = d.acum12;
+  const mediaMes = fech.length ? fech.reduce((s, x) => s + (x.taxa || 0), 0) / fech.length : null;
+  const ab = d.abs, abDias = (ab.dias || []).filter(x => x.taxa != null), abD = abDias[abDias.length - 1];
+  const exp90 = d.casa.faixas[0] ? d.casa.faixas[0].n : 0;
+  let h = '<div class="kpis">';
+  h += kpiH('Turnover do mês', ult ? pct(ult.taxa) : '—', '<small>' + (ult ? nomeMes(ult.comp) + ' · ' + nf(ult.adm) + ' adm. · ' + nf(ult.dem) + ' deslig.' : '') + '</small>', ult && ult.taxa > 0.05);
+  h += kpiH('Turnover 12 meses', pct(a.taxa, 0), '<small>' + nf(a.adm) + ' admissões · ' + nf(a.dem) + ' desligamentos · média ' + pct(mediaMes) + ' ao mês</small>', a.taxa > 0.6);
+  h += kpiH('Absenteísmo', abD ? pct(abD.taxa) : '—', '<small>' + (abD ? nomeMes(abD.comp) + (abD.parcial ? ' (parcial)' : '') + ' · ' + nf(abD.ausencias) + ' dias de ausência' : 'sem dados') + '</small>', abD && abD.taxa > 0.03);
+  h += kpiH('Absenteísmo na chamada', ab.atual.taxa == null ? '—' : pct(ab.atual.taxa), '<small>' + nf(ab.atual.ausencias) + ' ausências em ' + nf(ab.atual.escalados) + ' escalações</small>', ab.atual.taxa > 0.03);
+  h += kpiH('Tempo de casa médio', d.casa.mediaMeses == null ? '—' : nf(d.casa.mediaMeses, 1) + ' meses', '<small>' + nf(exp90) + ' com menos de 3 meses</small>');
+  h += kpiH('Experiência vencendo', nf(d.experiencia.length), '<small>contratos de 45 ou 90 dias nos próximos 30 dias</small>', d.experiencia.some(x => x.falta <= 7));
+  h += '</div>';
+  // turnover
+  h += '<div class="grade2"><div class="card"><h2>Admissões e desligamentos por competência</h2><div class="leg"><span><i style="background:var(--serie)"></i>Admissões</span><span><i style="background:var(--serie2)"></i>Desligamentos</span></div><div class="graf" id="gTurn"></div><div class="nota">Barra mais clara na competência em aberto.</div></div>';
+  h += '<div class="card"><h2>Turnover por competência</h2><div class="tab"><table><thead><tr><th class="tl">Competência</th><th>Efetivo</th><th>Admissões</th><th>Deslig.</th><th>Turnover</th><th>Só deslig.</th><th class="tl">Fonte</th></tr></thead><tbody>' +
+    T.slice().reverse().map(x => '<tr><td class="tl">' + nomeMes(x.comp) + (x.parcial ? ' <span class="nd">parcial</span>' : '') + '</td><td>' + nf(x.empregados) + '</td><td>' + nf(x.adm) + '</td><td>' + nf(x.dem) + '</td><td><b' + (x.taxa > 0.1 ? ' class="ruim"' : '') + '>' + pct(x.taxa) + '</b></td><td>' + pct(x.taxaDeslig) + '</td><td class="tl">' + (x.fonte === 'Folha' ? 'Folha (contabilidade)' : 'App' + (x.ajustes ? ' · ' + x.ajustes + ' ajuste(s) de cadastro fora' : '')) + '</td></tr>').join('') +
+    '</tbody></table></div><div class="nota">Turnover = ((admissões + desligamentos) ÷ 2) ÷ efetivo. Até ' + nomeMes(fech.filter(x => x.fonte === 'Folha').slice(-1)[0] ? fech.filter(x => x.fonte === 'Folha').slice(-1)[0].comp : T[0].comp) + ': extrato da folha (todo o quadro registrado). Depois: movimentações do app (equipes do app). Competência sem extrato não aparece.</div></div></div>';
+  // absenteísmo
+  h += '<div class="grade2"><div class="card"><h2>Absenteísmo por competência</h2><div class="tab"><table><thead><tr><th class="tl">Competência</th><th>Dias de ausência</th><th>Efetivo</th><th>Dias úteis</th><th>Absenteísmo</th></tr></thead><tbody>' +
+    (ab.dias || []).slice().reverse().map(x => '<tr><td class="tl">' + nomeMes(x.comp) + (x.parcial ? ' <span class="nd">parcial</span>' : '') + '</td><td>' + nf(x.ausencias) + '</td><td>' + nf(x.efetivo) + '</td><td>' + nf(x.diasUteis) + '</td><td><b' + (x.taxa > 0.03 ? ' class="ruim"' : '') + '>' + pct(x.taxa) + '</b></td></tr>').join('') +
+    '</tbody></table></div><div class="nota">Absenteísmo = dias de ausência (faltas, atestados e justificadas) ÷ (efetivo × dias úteis). Referência de mercado: até 3%.</div></div>';
+  h += '<div class="card"><h2>Absenteísmo na chamada, por equipe</h2><div class="sub">' + nomeMes(ab.atual.comp) + ': ausências ÷ pessoas escaladas nas chamadas do app.</div><div id="gAbsEq"></div>' +
+    (ab.chamada && ab.chamada.adesao != null ? '<div class="nota">Chamada feita em ' + pct(ab.chamada.adesao, 0) + ' dos dias úteis desde ' + dBr(ab.chamada.desde) + ': sem chamada, o dia não entra nesta conta.</div>' : '') + '</div></div>';
+  // tempo de casa + experiência
+  h += '<div class="grade2"><div class="card"><h2>Tempo de casa</h2><div class="sub">' + nf(d.casa.comData) + ' de ' + nf(d.casa.ativos) + ' ativos com data de admissão (Pontomais).</div><div id="gCasa"></div></div>';
+  h += '<div class="card"><h2>Contratos de experiência vencendo</h2><div class="sub">45 e 90 dias contados da admissão. Decida antes do vencimento se efetiva ou desliga.</div>' +
+    (d.experiencia.length ? '<div class="tab"><table><thead><tr><th class="tl">Colaborador</th><th class="tl">Equipe</th><th>Admissão</th><th>Prazo</th><th>Vence</th><th>Faltam</th></tr></thead><tbody>' +
+      d.experiencia.map(x => '<tr><td class="tl"><b>' + esc(x.nome) + '</b><br><span class="nd">' + esc(x.funcao) + '</span></td><td class="tl">' + esc(x.equipe) + '</td><td>' + dBrF(x.adm) + '</td><td>' + x.prazo + ' dias</td><td>' + dBrF(x.fim) + '</td><td>' + (x.falta < 0 ? '<span class="tag serio">venceu</span>' : x.falta <= 7 ? '<span class="tag aviso">' + x.falta + ' dia(s)</span>' : x.falta + ' dias') + '</td></tr>').join('') + '</tbody></table></div>'
+      : '<div class="nada">Nenhum contrato de experiência vence nos próximos 30 dias.</div>') + '</div></div>';
+  box.innerHTML = h;
+  rBarras($('gTurn'), T.map(x => ({ rot: nomeMes(x.comp).slice(0, 3), v: x.adm, v2: x.dem, parcial: x.parcial, tip: nomeMes(x.comp) + '\nAdmissões ' + x.adm + ' · desligamentos ' + x.dem + '\nTurnover ' + pct(x.taxa) })), '');
+  barrasSimples($('gAbsEq'), ab.porEquipe.map(e => ({ nm: e.equipe, v: e.taxa || 0, tip: e.ausencias + ' ausência(s) em ' + e.escalados + ' escalações' })), v => pct(v), 'Sem chamada na competência.');
+  barrasSimples($('gCasa'), d.casa.faixas.map(f => ({ nm: f.nome, v: f.n })), v => nf(v), 'Sem datas de admissão.');
+}
+
+/* ---------- RH · aniversários ---------- */
+async function rAniversarios(box, forcar) {
+  if (rhAniv && !forcar) return rAnivDesenhar(box, rhAniv);
+  box.innerHTML = '<div class="carreg">Carregando os aniversários…</div>';
+  try { const j = await api({ acao: 'rhAniversarios' }); if (!j.ok) throw new Error(j.msg); rhAniv = j.aniv; rAnivDesenhar(box, rhAniv); }
+  catch (e) { box.innerHTML = '<div class="card carreg">' + esc(navigator.onLine ? e.message : 'Sem internet. O painel precisa de sinal.') + '</div>'; }
+}
+function rAnivDesenhar(box, a) {
+  $('gerado').textContent = 'RH · aniversários · dados de ' + a.geradoEm;
+  const ddmm = s => s.slice(3, 5) + '/' + s.slice(0, 2);            // "MM-DD" -> "DD/MM"
+  const nomeM = m => ['Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho', 'Julho', 'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro'][+m - 1];
+  const lista = (xs, vazio, f) => xs.length ? '<div class="tab"><table><tbody>' + xs.map(f).join('') + '</tbody></table></div>' : '<div class="nada">' + vazio + '</div>';
+  let h = '<div class="kpis">';
+  h += kpiH('Hoje', nf(a.hojeLista.length), '<small>' + (a.hojeLista.length ? esc(a.hojeLista.map(x => x.nome.split(' ')[0]).join(', ')) : 'ninguém faz aniversário hoje') + '</small>');
+  h += kpiH('Próximos 7 dias', nf(a.semana.length), '<small>' + (a.semana.length ? esc(a.semana.map(x => x.nome.split(' ')[0]).join(', ')) : 'nenhum') + '</small>');
+  h += kpiH('Em ' + nomeM(a.mes).toLowerCase(), nf(a.doMes.length), '<small>aniversariantes do mês</small>');
+  h += kpiH('Com data de nascimento', nf(a.comData) + ' de ' + nf(a.total), '<small>' + (a.semData.length ? nf(a.semData.length) + ' sem data: complete abaixo' : 'cadastro completo') + '</small>', a.semData.length > 0);
+  h += '</div>';
+  if (a.hojeLista.length) h += '<div class="card" style="border-left:4px solid var(--folha)"><h2>Aniversariantes de hoje</h2>' + lista(a.hojeLista, '', x => '<tr><td class="tl"><b>' + esc(x.nome) + '</b></td><td class="tl">' + esc(x.equipe) + '</td><td class="tl">' + esc(x.funcao) + '</td><td>faz ' + x.idade + ' anos</td></tr>') + '</div>';
+  h += '<div class="grade2"><div class="card"><h2>Próximos 7 dias</h2>' + lista(a.semana, 'Nenhum aniversário nos próximos 7 dias.', x => '<tr><td class="tl"><b>' + ddmm(x.dia) + '</b> <span class="nd">' + diaSem(x.data) + '</span></td><td class="tl">' + esc(x.nome) + '</td><td class="tl">' + esc(x.equipe) + '</td><td>faz ' + x.idade + '</td></tr>') + '</div>';
+  h += '<div class="card"><h2>Tempo de empresa</h2><div class="sub">Quem completa ano(s) de casa neste mês e no próximo.</div>' + lista(a.empresa, 'Ninguém completa ano de casa neste período.', x => '<tr><td class="tl"><b>' + dBr(x.data) + '</b></td><td class="tl">' + esc(x.nome) + '</td><td class="tl">' + esc(x.equipe) + '</td><td>' + x.anos + (x.anos > 1 ? ' anos' : ' ano') + '</td></tr>') + '</div></div>';
+  h += '<div class="grade2"><div class="card"><h2>Aniversariantes de ' + nomeM(a.mes).toLowerCase() + '</h2>' + lista(a.doMes, 'Nenhum aniversariante com data cadastrada neste mês.', x => '<tr' + (x.passou ? ' style="opacity:.55"' : '') + '><td class="tl"><b>' + ddmm(x.dia) + '</b></td><td class="tl">' + esc(x.nome) + '</td><td class="tl">' + esc(x.equipe) + '</td><td>' + x.idade + ' anos</td></tr>') + '</div>';
+  h += '<div class="card"><h2>Aniversariantes de ' + nomeM(a.proxMes).toLowerCase() + '</h2>' + lista(a.proxMesLista, 'Nenhum aniversariante com data cadastrada no próximo mês.', x => '<tr><td class="tl"><b>' + ddmm(x.dia) + '</b></td><td class="tl">' + esc(x.nome) + '</td><td class="tl">' + esc(x.equipe) + '</td><td>' + x.idade + ' anos</td></tr>') + '</div></div>';
+  if (a.semData.length) {
+    h += '<div class="card"><h2>Sem data de nascimento</h2><div class="sub">Digite a data e salve: entra na hora nos avisos. Também pode ser cadastrada no Pontomais, que o painel lê todo dia.</div><div class="tab"><table><tbody>' +
+      a.semData.map((x, i) => '<tr><td class="tl"><b>' + esc(x.nome) + '</b></td><td class="tl">' + esc(x.equipe) + '</td><td><input type="date" id="an' + i + '" max="' + a.hoje + '" style="font:inherit;padding:6px 8px;border:1px solid var(--linha);border-radius:8px"></td><td><button class="lnk" data-an="' + i + '">Salvar</button></td></tr>').join('') +
+      '</tbody></table></div><div class="erro" id="anErro"></div></div>';
+  }
+  box.innerHTML = h;
+  box.querySelectorAll('[data-an]').forEach(b => b.onclick = async () => {
+    const i = +b.dataset.an, x = a.semData[i], v = $('an' + i).value, er = $('anErro');
+    er.style.display = 'none';
+    if (!v) { er.textContent = 'Escolha a data de nascimento de ' + x.nome + '.'; er.style.display = 'block'; return; }
+    b.disabled = true; b.textContent = 'Salvando…';
+    try { const j = await api({ acao: 'rhPessoaNasc', nome: x.nome, nasc: v }); if (!j.ok) throw new Error(j.msg); rhAniv = j.aniv; rhInd = null; rAnivDesenhar(box, rhAniv); }
+    catch (e) { er.textContent = e.message; er.style.display = 'block'; b.disabled = false; b.textContent = 'Salvar'; }
+  });
 }
 
 /* ---------- RH · marmitas (pedido do app × chamada × fatura) ---------- */
