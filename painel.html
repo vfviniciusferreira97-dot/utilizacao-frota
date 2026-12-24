@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#14302A">
 <meta name="robots" content="noindex">
-<link rel="manifest" href="manifest.json">
+<link rel="manifest" href="manifest-painel.json">
 <link rel="apple-touch-icon" href="icon-180.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Migrar Soluções">
@@ -197,7 +197,7 @@
 <body>
 <header>
   <a href="./?m=frota" title="Voltar ao app"><img src="logo-migrar.png" alt="Migrar Soluções"></a>
-  <div class="dir"><span id="quem" style="display:none"></span><button id="sair" style="display:none">Sair</button></div>
+  <div class="dir"><button id="instalar" style="display:none" title="Cria o ícone do painel neste computador">Instalar no computador</button><span id="quem" style="display:none"></span><button id="sair" style="display:none">Sair</button></div>
 </header>
 <div class="faixa"></div>
 <main>
@@ -248,7 +248,7 @@
 
 <script>
 const SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbyKQmd-Ljy8RWci2Cp4vw-U2TDwyIha-HFq5Ax9_nouhrBW_L8EoV9VctYPqfemmaEK/exec';
-const VERSAO = 'Painel v2.3';
+const VERSAO = 'Painel v2.4';
 const $ = id => document.getElementById(id);
 const LS = { get(k, d) { try { const v = localStorage.getItem(k); return v === null ? d : v; } catch (e) { return d; } },
              set(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }, del(k) { try { localStorage.removeItem(k); } catch (e) {} } };
@@ -295,7 +295,7 @@ function telas() {
   $('mes').style.display = aba === 'frota' ? '' : 'none';
 }
 function encerrar() {
-  sess = { token: '', nome: '', perfis: {} }; dadosFrota = {}; rhDados = {}; ctrl = null; fin = null; rev = null;
+  sess = { token: '', nome: '', perfis: {} }; dadosFrota = {}; rhDados = {}; ctrl = null; ctrlInd = null; fin = null; rev = null;
   ['pn_token', 'pn_nome', 'pn_perfis'].forEach(LS.del);
   telas();
 }
@@ -1397,6 +1397,12 @@ async function revSalvar(btn) {
     revAberto = ''; desenharRev();
   } catch (e) { er.textContent = navigator.onLine ? e.message : 'Sem internet. Tente de novo com sinal.'; er.style.display = 'block'; btn.disabled = false; btn.textContent = t; }
 }
+
+/* ---------------- instalar no computador (Chrome e Edge oferecem quando o painel ainda não está instalado) ---------------- */
+let pedidoInst = null;
+window.addEventListener('beforeinstallprompt', e => { if (!matchMedia('(min-width:900px) and (pointer:fine)').matches) return; e.preventDefault(); pedidoInst = e; $('instalar').style.display = ''; });
+window.addEventListener('appinstalled', () => { pedidoInst = null; $('instalar').style.display = 'none'; });
+$('instalar').onclick = async () => { if (!pedidoInst) return; const p = pedidoInst; pedidoInst = null; $('instalar').style.display = 'none'; p.prompt(); };
 
 /* ---------------- início ---------------- */
 $('versao').textContent = 'Migrar Soluções · ' + VERSAO;
