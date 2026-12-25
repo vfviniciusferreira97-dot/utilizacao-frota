@@ -139,6 +139,8 @@
   .ub { display:inline-block; width:54px; height:6px; background:var(--linha2); border-radius:3px; margin-left:8px; vertical-align:2px; position:relative; overflow:hidden; }
   .ub i { position:absolute; left:0; top:0; bottom:0; background:var(--serie); border-radius:3px; }
   td.cel small { display:block; color:var(--tx3); font-size:11.5px; }
+  .bOrc { fill:#C3CCC6; } .chO { display:inline-block; width:11px; height:11px; border-radius:2px; background:#C3CCC6; margin-right:6px; vertical-align:-1px; } .chR { background:var(--serie); }
+  td.pq { color:var(--tx3); font-size:11.5px; font-weight:400; }
   .nota { font-size:12.5px; color:var(--tx3); margin-top:10px; }
   .peq { font-size:12.5px; color:var(--tx3); text-align:center; margin-top:20px; }
   /* financeiro: caixa de entrada */
@@ -248,7 +250,7 @@
 
 <script>
 const SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbyKQmd-Ljy8RWci2Cp4vw-U2TDwyIha-HFq5Ax9_nouhrBW_L8EoV9VctYPqfemmaEK/exec';
-const VERSAO = 'Painel v2.4';
+const VERSAO = 'Painel v2.5';
 const $ = id => document.getElementById(id);
 const LS = { get(k, d) { try { const v = localStorage.getItem(k); return v === null ? d : v; } catch (e) { return d; } },
              set(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }, del(k) { try { localStorage.removeItem(k); } catch (e) {} } };
@@ -295,7 +297,7 @@ function telas() {
   $('mes').style.display = aba === 'frota' ? '' : 'none';
 }
 function encerrar() {
-  sess = { token: '', nome: '', perfis: {} }; dadosFrota = {}; rhDados = {}; ctrl = null; ctrlInd = null; fin = null; rev = null;
+  sess = { token: '', nome: '', perfis: {} }; dadosFrota = {}; rhDados = {}; ctrl = null; ctrlInd = null; ctrlOrc = null; fin = null; rev = null;
   ['pn_token', 'pn_nome', 'pn_perfis'].forEach(LS.del);
   telas();
 }
@@ -473,12 +475,12 @@ function comboio(cb) {
 }
 
 /* ================= CONTROLADORIA ================= */
-let ctrlInd = null, ctrl = null, ctrlSub = LS.get('pn_csub', 'resumo'), ctrlMes = '', dreAberto = {}, compFiltro = LS.get('pn_cfil', 'mudou');
-const SUBS = [['resumo', 'Resumo'], ['ind', 'Indicadores'], ['dre', 'DRE'], ['comp', 'Comparativo de custos'], ['fluxo', 'Fluxo projetado'], ['divida', 'Endividamento'], ['equipes', 'Equipes'], ['forn', 'Fornecedores a segurar'], ['reducao', 'Redução de custos']];
+let ctrlInd = null, ctrlOrc = null, orcMes = '', orcVis = '', orcLin = 'ebit', ctrl = null, ctrlSub = LS.get('pn_csub', 'resumo'), ctrlMes = '', dreAberto = {}, compFiltro = LS.get('pn_cfil', 'mudou');
+const SUBS = [['resumo', 'Resumo'], ['ind', 'Indicadores'], ['dre', 'DRE'], ['orc', 'Orçado × realizado'], ['comp', 'Comparativo de custos'], ['fluxo', 'Fluxo projetado'], ['divida', 'Endividamento'], ['equipes', 'Equipes'], ['forn', 'Fornecedores a segurar'], ['reducao', 'Redução de custos']];
 const pct = (v, c) => v == null ? '—' : nf(v * 100, c == null ? 1 : c) + '%';
 const mesNum = (ano, m) => ano + '-' + String(m).padStart(2, '0');
 async function carregarCtrl(forcar) {
-  if (forcar) ctrlInd = null;
+  if (forcar) { ctrlInd = null; ctrlOrc = null; }
   if (ctrl && !forcar) return desenharCtrl();
   $('ctrlCorpo').innerHTML = '<div class="carreg">Carregando a controladoria…</div>';
   try {
@@ -507,7 +509,7 @@ function desenharCtrl() {
   if ($('cMes')) $('cMes').onchange = async () => { ctrlMes = $('cMes').value; if (ctrlSub === 'comp') { await carregarCtrl(true); } else desenharCtrl(); };
   const box = $('cSub');
   try {
-    ({ resumo: cResumo, ind: cInd, dre: cDre, comp: cComp, fluxo: cFluxo, divida: cDivida, equipes: cEquipes, forn: cForn, reducao: cReducao }[ctrlSub] || cResumo)(box, d, c);
+    ({ resumo: cResumo, ind: cInd, orc: cOrc, dre: cDre, comp: cComp, fluxo: cFluxo, divida: cDivida, equipes: cEquipes, forn: cForn, reducao: cReducao }[ctrlSub] || cResumo)(box, d, c);
   } catch (e) { box.innerHTML = '<div class="card">Não consegui montar esta parte: ' + esc(e.message) + '</div>'; }
 }
 /* ---------- Controladoria · Indicadores de eficiência ---------- */
@@ -603,6 +605,100 @@ async function cInd(box, d) {
   barrasSimples($('gIndG'), r.grupos.filter(g => !g.total).map(g => ({ nm: g.rot.charAt(0) + g.rot.slice(1).toLowerCase(), v: g.ano || 0, tip: g.rot + '\n' + nomeMes(kF) + ': ' + pct(g.pct[iF]) + ' · ano: ' + pct(g.ano) })), v => pct(v), 'Sem DRE fechado.');
   barrasSimples($('gIndL'), topL.sort((a, b) => b.v - a.v).slice(0, 10), v => pct(v), 'Sem linhas.');
 }
+/* ---------- Controladoria · Orçado × realizado ---------- */
+async function cOrc(box, d, c, pedido) {
+  if (!ctrlOrc || pedido) {
+    if (!ctrlOrc) box.innerHTML = '<div class="carreg">Montando o orçado × realizado…</div>';
+    try { const j = await api(Object.assign({ acao: 'ctrlOrcado' }, pedido || {})); if (!j.ok) throw new Error(j.msg); ctrlOrc = j.orc || {}; if (pedido) orcMes = ''; }
+    catch (e) { box.innerHTML = '<div class="card carreg">' + esc(navigator.onLine ? e.message : 'Sem internet. O painel precisa de sinal.') + '</div>'; return; }
+    if (ctrlSub !== 'orc' || !document.body.contains(box)) return;
+  }
+  const r = ctrlOrc;
+  if (r.vazio) { box.innerHTML = '<div class="card nada">' + esc(r.msg || 'Sem orçamento.') + '</div>'; return; }
+  const tem = i => r.situacao[i] !== 'futuro', ult = r.situacao.lastIndexOf('fechado'), ha = r.situacao.some(s => s !== 'futuro');
+  if (!orcMes || orcMes.slice(0, 4) !== r.ano) { const hj = new Date().toISOString().slice(0, 7); orcMes = ult >= 0 ? r.meses[ult] : (r.meses.indexOf(hj) >= 0 ? hj : r.meses[0]); }
+  if (!orcVis || (!ha && orcVis !== 'orc')) orcVis = ha ? 'pct' : 'orc';
+  const m = r.meses.indexOf(orcMes), L = id => r.linhas.find(l => l.id === id), sinal = v => (v > 0 ? '+' : '');
+  const dBr10 = s => s ? s.slice(8, 10) + '/' + s.slice(5, 7) + '/' + s.slice(0, 4) : '';
+  const soma = (l, ate) => { let o = 0, x = 0, n = 0; for (let i = 0; i <= ate; i++) if (tem(i) && l.real[i] != null) { o += l.orc[i] || 0; x += l.real[i]; n++; } return n ? { o: o, r: x } : null; };
+  const cor = (l, dif, base) => dif == null || Math.abs(dif) < 1 || (base && Math.abs(dif / base) < 0.005) ? '' : ((dif > 0) === (l.bom > 0) ? 'bom' : 'ruim');
+  const des = (l, o, x) => { if (x == null) return '<td class="nd">—</td><td class="nd">—</td>'; const f = x - o, k = cor(l, f, o); return '<td class="' + k + '">' + sinal(f) + nf(f) + '</td><td class="' + k + '">' + (o ? sinal(f) + nf(f / Math.abs(o) * 100, 1) + '%' : '<span class="nd">—</span>') + '</td>'; };
+  const st = r.situacao[m], v = r.versao, nome = l => '<span title="' + esc(l.rot) + '">' + esc(l.rot.replace(/\s*\(.*$/, '')) + '</span>';
+
+  let h = '<div class="barra2"><label>Mês <select id="oMes">' + r.meses.map((k, i) => '<option value="' + k + '"' + (k === orcMes ? ' selected' : '') + '>' + nomeMes(k) + (r.situacao[i] === 'parcial' ? ' (parcial)' : r.situacao[i] === 'futuro' ? ' (só orçado)' : '') + '</option>').join('') + '</select></label>';
+  if (r.anos.length > 1) h += '<label>Ano <select id="oAno">' + r.anos.map(a => '<option' + (a === r.ano ? ' selected' : '') + '>' + a + '</option>').join('') + '</select></label>';
+  if (r.versoes.length > 1) h += '<label>Versão do orçamento <select id="oVer">' + r.versoes.map((x, i) => '<option value="' + x.id + '"' + (x.id === v.id ? ' selected' : '') + '>' + x.n + 'ª · ' + dBr10(x.em) + (i === 0 ? ' (atual)' : '') + ' · EBIT ' + curtoS(x.ebit) + '</option>').join('') + '</select></label>';
+  h += '<span class="nota" style="margin:0">Planilha <b>' + esc(v.arquivo || '') + '</b>' + (v.modificado ? ', salva em ' + dBr10(v.modificado) + ' ' + v.modificado.slice(11, 16) : '') + '</span></div>';
+  if (!v.atual) h += '<div class="card" style="border-color:#f0b46c;background:#fff8ee">Comparando com uma <b>versão anterior</b> do orçamento (' + dBr10(v.em) + ').</div>';
+  if (r.avisos.length) h += '<div class="card" style="border-color:#f0b46c;background:#fff8ee"><b>Conferir na planilha:</b> ' + r.avisos.map(esc).join(' ') + '</div>';
+  if (!ha) h += '<div class="card">O orçamento de ' + r.ano + ' já está carregado. O <b>realizado</b> entra sozinho quando o DRE da controladoria for publicado com o ano ' + r.ano + (r.dreAno && r.dreAno !== r.ano ? ' (hoje ele está em ' + esc(r.dreAno) + ')' : '') + '.</div>';
+
+  const kp = (rot, l, taxa) => {
+    const o = l.orc[m], x = tem(m) ? l.real[m] : null;
+    if (x == null) return kpiH(rot, brl(o), '<small>orçado</small>', o < 0);
+    const f = x - o, k = cor(l, f, o);
+    return kpiH(rot, brl(x), '<small>orçado ' + brl(o) + ' · <em style="font-style:normal" class="' + k + '">' + (o ? sinal(f) + nf(f / Math.abs(o) * 100, 1) + '%' : sinal(f) + nf(f)) + '</em></small>', l.id !== 'cus' && x < 0);
+  };
+  const mg = (e, x) => x ? e / x : null, rec = L('rec'), eb = L('ebit'), oM = mg(eb.orc[m], rec.orc[m]), rM = tem(m) ? mg(eb.real[m], rec.real[m]) : null, aE = soma(eb, m), aC = soma(L('cus'), m);
+  h += '<div class="kpis">' + kp('Receita bruta', rec) + kp('Custos totais', L('cus')) + kp('EBIT', eb) +
+    kpiH('Margem EBIT', pct(rM != null ? rM : oM), '<small>' + (rM != null ? 'orçado ' + pct(oM) : 'orçado') + '</small>', (rM != null ? rM : oM) < 0) +
+    kpiH('Custos no ano ÷ orçado', aC && aC.o ? pct(aC.r / aC.o) : '—', '<small>' + (aC ? 'jan a ' + MESES[m] + ' · ' + brl(aC.r) + ' de ' + brl(aC.o) : 'sem mês realizado') + '</small>', aC && aC.r > aC.o * 1.005) +
+    kpiH('EBIT no ano', brl(aE ? aE.r : null), '<small>' + (aE ? 'orçado ' + brl(aE.o) : 'sem mês realizado') + '</small>', aE && aE.r < 0) + '</div>';
+
+  h += '<div class="card"><h2>Orçado × realizado — ' + nomeMes(orcMes) + (st === 'parcial' ? ' (parcial)' : '') + '</h2><div class="sub">' + (st === 'parcial' ? 'Mês ainda aberto: o realizado é o que está no DRE agora, com valores projetados. ' : '') + 'Verde = melhor que o orçado (custo menor, receita ou resultado maior). Toque numa linha com + para ver as linhas do DRE que entram nela.</div>';
+  h += '<div class="tab"><table class="dre"><thead><tr><th>Linha</th><th>Orçado</th><th>Realizado</th><th>Desvio R$</th><th>Desvio %</th><th>Acum. orçado</th><th>Acum. realizado</th><th>Desvio R$</th><th>Desvio %</th></tr></thead><tbody>';
+  r.linhas.forEach(l => {
+    const x = tem(m) ? l.real[m] : null, a = soma(l, m), fl = (l.filhos || []), ab = !!dreAberto['orc' + l.id];
+    h += '<tr class="' + (l.tipo === 'res' ? 'res' : fl.length ? 'grp' : '') + '"' + (fl.length ? ' data-o="' + l.id + '"' : '') + '><td>' + (fl.length ? (ab ? '− ' : '+ ') : '') + nome(l) + '</td><td>' + nf(l.orc[m]) + '</td><td>' + (x == null ? '<span class="nd">—</span>' : nf(x)) + '</td>' + des(l, l.orc[m], x) +
+      '<td>' + (a ? nf(a.o) : '<span class="nd">—</span>') + '</td><td>' + (a ? nf(a.r) : '<span class="nd">—</span>') + '</td>' + des(l, a ? a.o : 0, a ? a.r : null) + '</tr>';
+    if (ab) fl.forEach(f => { const y = tem(m) ? f.real[m] : null; let s = 0; for (let i = 0; i <= m; i++) s += (f.real[i] || 0); h += '<tr class="lin"><td>' + esc(f.rot) + '</td><td></td><td>' + (y == null ? '<span class="nd">—</span>' : nf(y)) + '</td><td></td><td></td><td></td><td>' + nf(s) + '</td><td></td><td></td></tr>'; });
+  });
+  h += '</tbody></table></div><div class="nota">Acumulado = janeiro até o mês escolhido, só meses com realizado.</div></div>';
+
+  h += '<div class="card"><h2>Mês a mês</h2><div class="barra2" style="margin-bottom:6px"><label>Linha <select id="oLin">' + r.linhas.map(l => '<option value="' + l.id + '"' + (l.id === orcLin ? ' selected' : '') + '>' + esc(l.rot.replace(/\s*\(.*$/, '')) + '</option>').join('') + '</select></label><span><i class="chO"></i>Orçado</span><span><i class="chO chR"></i>Realizado</span></div><div class="graf" id="gOrc"></div>';
+  const vis = [['orc', 'Orçado'], ['real', 'Realizado'], ['dif', 'Desvio R$'], ['pct', 'Desvio %']];
+  h += '<div class="leg" style="margin-top:14px">' + vis.map(x => '<label><input type="radio" name="ov" value="' + x[0] + '"' + (orcVis === x[0] ? ' checked' : '') + (!ha && x[0] !== 'orc' ? ' disabled' : '') + '> ' + x[1] + '</label>').join('') + '</div>';
+  h += '<div class="tab"><table class="dre"><thead><tr><th>Linha</th>' + r.meses.map((k, i) => '<th class="' + (k === orcMes ? 'cs' : '') + '">' + MESES[i] + (r.situacao[i] === 'parcial' ? '*' : '') + '</th>').join('') + '<th>Ano</th></tr></thead><tbody>';
+  r.linhas.forEach(l => {
+    const cel = (o, x, cs) => {
+      const cc = cs ? ' cs' : '';
+      if (orcVis === 'orc') return '<td class="' + cc + '">' + nf(o) + '</td>';
+      if (x == null) return '<td class="nd' + cc + '">—</td>';
+      if (orcVis === 'real') return '<td class="' + cc + '">' + nf(x) + '</td>';
+      const f = x - o; return '<td class="' + cor(l, f, o) + cc + '">' + (orcVis === 'dif' ? sinal(f) + nf(f) : o ? sinal(f) + nf(f / Math.abs(o) * 100, 1) + '%' : '—') + '</td>';
+    };
+    const a = soma(l, 11), t = orcVis === 'orc' ? { o: l.orc.reduce((s, y) => s + (y || 0), 0), r: null } : a;
+    h += '<tr class="' + (l.tipo === 'res' ? 'res' : '') + '"><td>' + nome(l) + '</td>' + r.meses.map((k, i) => cel(l.orc[i], tem(i) ? l.real[i] : null, k === orcMes)).join('') + (t ? cel(t.o, t.r) : '<td class="nd">—</td>') + '</tr>';
+  });
+  h += '</tbody></table></div>' + (r.situacao.indexOf('parcial') >= 0 ? '<div class="nota">* mês ainda aberto (parcial).</div>' : '') + '</div>';
+  h += '<div class="card"><h2>De onde vêm os números</h2><div class="sub" style="margin:0">Orçado: aba ORCAMENTO MENSAL da planilha PLANEJAMENTO_' + r.ano + ' salva por último na Área de Trabalho ou na pasta Controladoria. Mudou e salvou, o painel atualiza na próxima publicação e guarda a versão anterior. Realizado: DRE da controladoria. Custo do DRE que não está no plano aparece em “Sem orçamento”, para o total sempre fechar.</div></div>';
+  box.innerHTML = h;
+  $('oMes').onchange = () => { orcMes = $('oMes').value; cOrc(box, d, c); };
+  if ($('oAno')) $('oAno').onchange = () => cOrc(box, d, c, { ano: $('oAno').value });
+  if ($('oVer')) $('oVer').onchange = () => { const k = orcMes; cOrc(box, d, c, { ano: r.ano, versao: $('oVer').value }).then(() => { if (orcMes !== k) { orcMes = k; cOrc(box, d, c); } }); };
+  $('oLin').onchange = () => { orcLin = $('oLin').value; gOrcado($('gOrc'), r, L(orcLin)); };
+  box.querySelectorAll('input[name=ov]').forEach(x => x.onchange = () => { orcVis = x.value; cOrc(box, d, c); });
+  box.querySelectorAll('tr[data-o]').forEach(tr => tr.onclick = () => { const k = 'orc' + tr.dataset.o; dreAberto[k] = !dreAberto[k]; cOrc(box, d, c); });
+  if (!L(orcLin)) orcLin = 'ebit';
+  gOrcado($('gOrc'), r, L(orcLin));
+}
+function gOrcado(box, r, l) {   // barras lado a lado: orçado (cinza) e realizado (verde; vermelho se negativo)
+  const W = Math.max(320, box.clientWidth || 560), H = 230, pl = 54, pb = 22, pt = 10, pr = 4;
+  const real = l.real.map((v, i) => r.situacao[i] === 'futuro' ? null : v), vs = l.orc.concat(real.filter(v => v != null));
+  const mx = Math.max(0, ...vs), mn = Math.min(0, ...vs), passo = escalaPasso(Math.max(mx, -mn, 1)), topo = Math.ceil(mx / passo) * passo, fundo = Math.floor(mn / passo) * passo;
+  const y = v => pt + (H - pt - pb) * (topo - v) / ((topo - fundo) || 1), bw = (W - pl - pr) / 12;
+  let s = '<svg viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="' + esc(l.rot) + ': orçado e realizado por mês">';
+  for (let v = fundo; v <= topo + 0.1; v += passo) s += '<line class="g" x1="' + pl + '" x2="' + (W - pr) + '" y1="' + y(v) + '" y2="' + y(v) + '"/><text x="' + (pl - 6) + '" y="' + (y(v) + 4) + '" text-anchor="end">' + curtoS(v) + '</text>';
+  r.meses.forEach((k, i) => {
+    const x = pl + i * bw, o = l.orc[i] || 0, v = real[i], f = v == null ? null : v - o;
+    s += '<g data-t="' + esc(nomeMes(k) + (r.situacao[i] === 'parcial' ? ' (parcial)' : '') + '\nOrçado ' + brl(o) + (v == null ? '' : '\nRealizado ' + brl(v) + '\nDesvio ' + brl(f) + (o ? ' (' + (f > 0 ? '+' : '') + nf(f / Math.abs(o) * 100, 1) + '%)' : ''))) + '"><rect class="hit" x="' + x + '" y="' + pt + '" width="' + bw + '" height="' + (H - pt - pb) + '"/>';
+    if (o) s += '<path class="bOrc" d="' + barPathV(x + bw * 0.12, y(0), bw * 0.36, y(o) - y(0)) + '"/>';
+    if (v) s += '<path class="' + (v < 0 ? 'barN' : 'bar') + (r.situacao[i] === 'parcial' ? ' proj' : '') + '" d="' + barPathV(x + bw * 0.52, y(0), bw * 0.36, y(v) - y(0)) + '"/>';
+    s += '</g><text x="' + (x + bw / 2) + '" y="' + (H - 6) + '" text-anchor="middle">' + MESES[i] + '</text>';
+  });
+  s += '<line class="base" x1="' + pl + '" x2="' + (W - pr) + '" y1="' + y(0) + '" y2="' + y(0) + '"/></svg>';
+  box.innerHTML = s; dicas(box);
+}
 function linhaDre(dre, re) { return dre ? dre.linhas.find(l => re.test(l.chave)) : null; }
 function valMes(l, k) { if (!l) return null; const m = +k.slice(5, 7); return l.meses[m - 1]; }
 function cResumo(box, d, c) {
@@ -686,19 +782,28 @@ function cComp(box, d, c) {
   if (!cp) { box.innerHTML = '<div class="card nada">Ainda sem meses fechados no histórico.</div>'; return; }
   const corV = (l, v) => v == null || Math.abs(v) < 0.005 ? '' : ((receitaOuResultado(l) ? v > 0 : v < 0) ? 'bom' : 'ruim');
   const fv = (l, v, dif) => v == null ? '<span class="nd">—</span>' : '<span class="' + corV(l, v) + '">' + (v > 0 ? '+' : '') + nf(v * 100, 1) + '%</span><small> ' + (dif > 0 ? '+' : '') + nf(dif) + '</small>';
+  const O = cp.orcado || null;
   let h = '<div class="card"><h2>Comparativo de custos — ' + nomeMes(cp.mes) + '</h2>';
   h += '<div class="sub">Mês escolhido × mês anterior (' + nomeMes(cp.anterior) + ') × mesmo mês do ano anterior (' + nomeMes(cp.anoAnterior) + '). Verde = melhorou (custo caiu ou receita/resultado subiu); vermelho = piorou. Só meses fechados entram no histórico.' +
        (cp.temAnoAnterior ? '' : ' <b>O ano anterior começa a aparecer em ' + nomeMes(ctrlMesAnt(cp.meses[0], -12)) + '</b>, quando o histórico tiver 12 meses.') + '</div>';
   if (cp.mes !== ctrlMes) h += '<div class="nota" style="margin-bottom:8px">' + nomeMes(ctrlMes) + ' ainda não está fechado: mostrando ' + nomeMes(cp.mes) + ', o último fechado.</div>';
   h += '<div class="leg"><label><input type="radio" name="cf" value="mudou"' + (compFiltro === 'mudou' ? ' checked' : '') + '> Só o que mudou mais de 10%</label><label><input type="radio" name="cf" value="grupos"' + (compFiltro === 'grupos' ? ' checked' : '') + '> Só totais</label><label><input type="radio" name="cf" value="tudo"' + (compFiltro === 'tudo' ? ' checked' : '') + '> Tudo</label></div>';
-  h += '<div class="tab"><table class="comp"><thead><tr><th>Linha</th><th>' + nomeMes(cp.mes) + '</th><th>' + nomeMes(cp.anterior) + '</th><th>vs anterior</th><th>' + nomeMes(cp.anoAnterior) + '</th><th>vs ano anterior</th></tr></thead><tbody>';
+  h += '<div class="tab"><table class="comp"><thead><tr><th>Linha</th><th>' + nomeMes(cp.mes) + '</th><th>' + nomeMes(cp.anterior) + '</th><th>vs anterior</th><th>' + nomeMes(cp.anoAnterior) + '</th><th>vs ano anterior</th>' + (O ? '<th>Orçado ' + nomeMes(cp.mes) + '</th><th>vs orçado</th>' : '') + '</tr></thead><tbody>';
+  const celO = l => {
+    if (!O) return '';
+    const x = O[l.chave];
+    if (!x) return '<td><span class="nd">—</span></td><td><span class="nd">—</span></td>';
+    if (x.em) return '<td class="pq" colspan="2">orçado em “' + esc(x.em) + '”</td>';
+    const dif = l.atual - x.v;
+    return '<td>' + nf(x.v) + '</td><td>' + fv(l, x.v ? dif / Math.abs(x.v) : null, dif) + '</td>';
+  };
   cp.linhas.forEach(l => {
     if (compFiltro === 'grupos' && l.tipo === 'linha') return;
-    if (compFiltro === 'mudou' && l.tipo === 'linha' && !((l.varAnt != null && Math.abs(l.varAnt) > 0.1) || (l.varAno != null && Math.abs(l.varAno) > 0.1))) return;
+    if (compFiltro === 'mudou' && l.tipo === 'linha' && !((l.varAnt != null && Math.abs(l.varAnt) > 0.1) || (l.varAno != null && Math.abs(l.varAno) > 0.1) || (O && O[l.chave] && O[l.chave].v && Math.abs(l.atual / O[l.chave].v - 1) > 0.1))) return;
     if (l.tipo === 'linha' && !l.atual && !l.anterior && !l.anoAnterior) return;
-    h += '<tr class="' + (l.tipo === 'resultado' ? 'res' : l.tipo === 'grupo' ? 'grp' : 'lin') + '"><td>' + esc(l.rot) + '</td><td>' + nf(l.atual) + '</td><td>' + (l.anterior == null ? '<span class="nd">—</span>' : nf(l.anterior)) + '</td><td>' + fv(l, l.varAnt, l.difAnt) + '</td><td>' + (l.anoAnterior == null ? '<span class="nd">—</span>' : nf(l.anoAnterior)) + '</td><td>' + fv(l, l.varAno, l.difAno) + '</td></tr>';
+    h += '<tr class="' + (l.tipo === 'resultado' ? 'res' : l.tipo === 'grupo' ? 'grp' : 'lin') + '"><td>' + esc(l.rot) + '</td><td>' + nf(l.atual) + '</td><td>' + (l.anterior == null ? '<span class="nd">—</span>' : nf(l.anterior)) + '</td><td>' + fv(l, l.varAnt, l.difAnt) + '</td><td>' + (l.anoAnterior == null ? '<span class="nd">—</span>' : nf(l.anoAnterior)) + '</td><td>' + fv(l, l.varAno, l.difAno) + '</td>' + celO(l) + '</tr>';
   });
-  h += '</tbody></table></div></div>';
+  h += '</tbody></table></div><div class="nota">' + (O ? 'O orçamento agrupa algumas linhas do DRE: o detalhe por grupo está em “Orçado × realizado”.' : 'A coluna Orçado aparece nos meses que têm orçamento (a partir de jan/2027).') + '</div></div>';
   box.innerHTML = h;
   box.querySelectorAll('input[name=cf]').forEach(r => r.onchange = () => { compFiltro = r.value; LS.set('pn_cfil', compFiltro); cComp(box, d, c); });
 }
