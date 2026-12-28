@@ -140,6 +140,9 @@
   .ub i { position:absolute; left:0; top:0; bottom:0; background:var(--serie); border-radius:3px; }
   td.cel small { display:block; color:var(--tx3); font-size:11.5px; }
   .bOrc { fill:#C3CCC6; } .chO { display:inline-block; width:11px; height:11px; border-radius:2px; background:#C3CCC6; margin-right:6px; vertical-align:-1px; } .chR { background:var(--serie); }
+  .estr { display:flex; gap:14px; flex-wrap:wrap; align-items:flex-end; margin-top:12px; } .estr label { font-size:13px; color:var(--tx2); } .estr input { display:block; width:110px; margin-top:4px; padding:7px 9px; font:inherit; border:1px solid var(--linha); border-radius:8px; background:#fff; color:var(--tx); }
+  .kpis.k4 { grid-template-columns:repeat(4,1fr); } @media (max-width:900px) { .kpis.k4 { grid-template-columns:repeat(2,1fr); } }
+  td.div, th.div { border-left:1px solid var(--linha); }
   td.pq { color:var(--tx3); font-size:11.5px; font-weight:400; }
   .nota { font-size:12.5px; color:var(--tx3); margin-top:10px; }
   .peq { font-size:12.5px; color:var(--tx3); text-align:center; margin-top:20px; }
@@ -250,7 +253,7 @@
 
 <script>
 const SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbyKQmd-Ljy8RWci2Cp4vw-U2TDwyIha-HFq5Ax9_nouhrBW_L8EoV9VctYPqfemmaEK/exec';
-const VERSAO = 'Painel v2.5';
+const VERSAO = 'Painel v2.6';
 const $ = id => document.getElementById(id);
 const LS = { get(k, d) { try { const v = localStorage.getItem(k); return v === null ? d : v; } catch (e) { return d; } },
              set(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }, del(k) { try { localStorage.removeItem(k); } catch (e) {} } };
@@ -475,7 +478,7 @@ function comboio(cb) {
 }
 
 /* ================= CONTROLADORIA ================= */
-let ctrlInd = null, ctrlOrc = null, orcMes = '', orcVis = '', orcLin = 'ebit', ctrl = null, ctrlSub = LS.get('pn_csub', 'resumo'), ctrlMes = '', dreAberto = {}, compFiltro = LS.get('pn_cfil', 'mudou');
+let ctrlInd = null, ctrlOrc = null, orcMes = '', orcVis = '', orcLin = 'ebit', orcBase = 'total', ctrl = null, ctrlSub = LS.get('pn_csub', 'resumo'), ctrlMes = '', dreAberto = {}, compFiltro = LS.get('pn_cfil', 'mudou');
 const SUBS = [['resumo', 'Resumo'], ['ind', 'Indicadores'], ['dre', 'DRE'], ['orc', 'Orçado × realizado'], ['comp', 'Comparativo de custos'], ['fluxo', 'Fluxo projetado'], ['divida', 'Endividamento'], ['equipes', 'Equipes'], ['forn', 'Fornecedores a segurar'], ['reducao', 'Redução de custos']];
 const pct = (v, c) => v == null ? '—' : nf(v * 100, c == null ? 1 : c) + '%';
 const mesNum = (ano, m) => ano + '-' + String(m).padStart(2, '0');
@@ -655,11 +658,13 @@ async function cOrc(box, d, c, pedido) {
   });
   h += '</tbody></table></div><div class="nota">Acumulado = janeiro até o mês escolhido, só meses com realizado.</div></div>';
 
-  h += '<div class="card"><h2>Mês a mês</h2><div class="barra2" style="margin-bottom:6px"><label>Linha <select id="oLin">' + r.linhas.map(l => '<option value="' + l.id + '"' + (l.id === orcLin ? ' selected' : '') + '>' + esc(l.rot.replace(/\s*\(.*$/, '')) + '</option>').join('') + '</select></label><span><i class="chO"></i>Orçado</span><span><i class="chO chR"></i>Realizado</span></div><div class="graf" id="gOrc"></div>';
+  h += orcEstrutura(r, m, tem, L, des, nome, soma);
+
+  h += '<div class="card"><h2>Mês a mês</h2><div class="barra2" style="margin-bottom:6px">' + (r.estrutura ? '<label>Base <select id="oBase">' + [['total', 'Total do orçamento'], ['meta', 'Meta ajustada à estrutura'], ['pes', 'Por pessoa'], ['maq', 'Por máquina']].map(x => '<option value="' + x[0] + '"' + (x[0] === orcBase ? ' selected' : '') + '>' + x[1] + '</option>').join('') + '</select></label>' : '') + '<label>Linha <select id="oLin">' + r.linhas.map(l => '<option value="' + l.id + '"' + (l.id === orcLin ? ' selected' : '') + '>' + esc(l.rot.replace(/\s*\(.*$/, '')) + '</option>').join('') + '</select></label><span><i class="chO"></i>Orçado</span><span><i class="chO chR"></i>Realizado</span></div><div class="graf" id="gOrc"></div>';
   const vis = [['orc', 'Orçado'], ['real', 'Realizado'], ['dif', 'Desvio R$'], ['pct', 'Desvio %']];
   h += '<div class="leg" style="margin-top:14px">' + vis.map(x => '<label><input type="radio" name="ov" value="' + x[0] + '"' + (orcVis === x[0] ? ' checked' : '') + (!ha && x[0] !== 'orc' ? ' disabled' : '') + '> ' + x[1] + '</label>').join('') + '</div>';
-  h += '<div class="tab"><table class="dre"><thead><tr><th>Linha</th>' + r.meses.map((k, i) => '<th class="' + (k === orcMes ? 'cs' : '') + '">' + MESES[i] + (r.situacao[i] === 'parcial' ? '*' : '') + '</th>').join('') + '<th>Ano</th></tr></thead><tbody>';
-  r.linhas.forEach(l => {
+  h += '<div class="tab"><table class="dre"><thead><tr><th>Linha</th>' + r.meses.map((k, i) => '<th class="' + (k === orcMes ? 'cs' : '') + '">' + MESES[i] + (r.situacao[i] === 'parcial' ? '*' : '') + '</th>').join('') + '<th>' + (orcBase === 'pes' || orcBase === 'maq' ? 'Média' : 'Ano') + '</th></tr></thead><tbody>';
+  r.linhas.map(l => orcNaBase(r, l)).forEach(l => {
     const cel = (o, x, cs) => {
       const cc = cs ? ' cs' : '';
       if (orcVis === 'orc') return '<td class="' + cc + '">' + nf(o) + '</td>';
@@ -667,7 +672,8 @@ async function cOrc(box, d, c, pedido) {
       if (orcVis === 'real') return '<td class="' + cc + '">' + nf(x) + '</td>';
       const f = x - o; return '<td class="' + cor(l, f, o) + cc + '">' + (orcVis === 'dif' ? sinal(f) + nf(f) : o ? sinal(f) + nf(f / Math.abs(o) * 100, 1) + '%' : '—') + '</td>';
     };
-    const a = soma(l, 11), t = orcVis === 'orc' ? { o: l.orc.reduce((s, y) => s + (y || 0), 0), r: null } : a;
+    const uni = orcBase === 'pes' || orcBase === 'maq', a0 = soma(l, 11), nM = r.meses.filter((k, i) => tem(i)).length || 1;
+    const a = a0 && uni ? { o: a0.o / nM, r: a0.r / nM } : a0, t = orcVis === 'orc' ? { o: l.orc.reduce((s, y) => s + (y || 0), 0) / (uni ? 12 : 1), r: null } : a;
     h += '<tr class="' + (l.tipo === 'res' ? 'res' : '') + '"><td>' + nome(l) + '</td>' + r.meses.map((k, i) => cel(l.orc[i], tem(i) ? l.real[i] : null, k === orcMes)).join('') + (t ? cel(t.o, t.r) : '<td class="nd">—</td>') + '</tr>';
   });
   h += '</tbody></table></div>' + (r.situacao.indexOf('parcial') >= 0 ? '<div class="nota">* mês ainda aberto (parcial).</div>' : '') + '</div>';
@@ -676,11 +682,76 @@ async function cOrc(box, d, c, pedido) {
   $('oMes').onchange = () => { orcMes = $('oMes').value; cOrc(box, d, c); };
   if ($('oAno')) $('oAno').onchange = () => cOrc(box, d, c, { ano: $('oAno').value });
   if ($('oVer')) $('oVer').onchange = () => { const k = orcMes; cOrc(box, d, c, { ano: r.ano, versao: $('oVer').value }).then(() => { if (orcMes !== k) { orcMes = k; cOrc(box, d, c); } }); };
-  $('oLin').onchange = () => { orcLin = $('oLin').value; gOrcado($('gOrc'), r, L(orcLin)); };
+  $('oLin').onchange = () => { orcLin = $('oLin').value; gOrcado($('gOrc'), r, orcNaBase(r, L(orcLin))); };
+  if ($('oBase')) $('oBase').onchange = () => { orcBase = $('oBase').value; cOrc(box, d, c); };
+  orcEstrForm(box, r, m, L, d, c);
   box.querySelectorAll('input[name=ov]').forEach(x => x.onchange = () => { orcVis = x.value; cOrc(box, d, c); });
   box.querySelectorAll('tr[data-o]').forEach(tr => tr.onclick = () => { const k = 'orc' + tr.dataset.o; dreAberto[k] = !dreAberto[k]; cOrc(box, d, c); });
   if (!L(orcLin)) orcLin = 'ebit';
-  gOrcado($('gOrc'), r, L(orcLin));
+  gOrcado($('gOrc'), r, orcNaBase(r, L(orcLin)));
+}
+/* linha na base escolhida: total, meta ajustada, por pessoa ou por máquina */
+function orcNaBase(r, l) {
+  const e = r.estrutura; if (!e || orcBase === 'total') return l;
+  if (orcBase === 'meta') return Object.assign({}, l, { orc: l.meta || l.orc });
+  const o = orcBase === 'pes' ? e.pesOrc : e.maqOrc, x = orcBase === 'pes' ? e.pes : e.maq;
+  return Object.assign({}, l, { orc: l.orc.map((v, i) => o[i] ? (v || 0) / o[i] : 0), real: l.real.map((v, i) => v == null || !x[i].v ? null : v / x[i].v) });
+}
+const FONTE_E = { folha: 'pela folha', app: 'pelo app', informado: 'informado', 'orçamento': 'igual ao orçamento' };
+function orcEstrutura(r, m, tem, L, des, nome, soma) {
+  const e = r.estrutura;
+  if (!e) return '<div class="card"><h2>Por pessoa e por máquina</h2><div class="sub" style="margin:0">Aparece depois que o “Publicar no painel” ler a aba ESTRUTURA_' + r.ano + ' da planilha de planejamento.</div></div>';
+  const p = e.pes[m], q = e.maq[m], po = e.pesOrc[m], qo = e.maqOrc[m], k = r.meses[m], rec = L('rec'), eb = L('ebit'), cus = L('cus'), T = tem(m);
+  const src = x => FONTE_E[x.f] + (x.f === 'informado' && x.de !== k ? ' desde ' + nomeMes(x.de) : ''), sg = v => (v > 0 ? '+' : ''), dif = (a, b) => a === b ? 'igual ao orçado' : sg(a - b) + nf(a - b, (a - b) % 1 ? 1 : 0) + ' sobre o orçado';
+  const kU = (rot, l, a, b, bom) => { const o = l.orc[m] / b, x = T && l.real[m] != null ? l.real[m] / a : null, f = x == null ? 0 : (x - o) / Math.abs(o || 1); return kpiH(rot, brl(x == null ? o : x), '<small>' + (x == null ? 'orçado' : 'orçado ' + brl(o) + ' · <em style="font-style:normal" class="' + (Math.abs(f) < 0.005 ? '' : (f > 0) === bom ? 'bom' : 'ruim') + '">' + sg(f) + nf(f * 100, 1) + '%</em>') + '</small>'); };
+  let h = '<div class="card"><h2>Estrutura e meta — ' + nomeMes(k) + '</h2><div class="sub">O orçamento foi montado para ' + nf(po) + ' pessoas e ' + nf(qo) + ' máquinas (' + nf(e.comp.tratores) + ' tratores, ' + nf(e.comp.pipas) + ' pipas, ' + nf(e.comp.pa) + ' pá carregadeira e ' + nf(e.comp.multi) + ' caminhão multitarefa). Se a estrutura muda, a meta muda junto.</div><div class="kpis k4" style="margin-bottom:0">';
+  h += kpiH('Pessoas', nf(p.v, p.v % 1 ? 1 : 0), '<small>' + dif(p.v, po) + ' · ' + src(p) + '</small>') + kpiH('Máquinas', nf(q.v, q.v % 1 ? 1 : 0), '<small>' + dif(q.v, qo) + ' · ' + src(q) + '</small>');
+  h += kpiH('Meta de faturamento ajustada', brl(rec.meta[m]), '<small>orçado ' + brl(rec.orc[m]) + (Math.abs(e.fator[m] - 1) >= 0.0005 ? ' · ' + sg(e.fator[m] - 1) + nf((e.fator[m] - 1) * 100, 1) + '%' : '') + '</small>');
+  h += kpiH('Meta de EBIT ajustada', brl(eb.meta[m]), '<small>orçado ' + brl(eb.orc[m]) + '</small>', eb.meta[m] < 0) + kU('Faturamento por pessoa', rec, p.v, po, true) + kU('Faturamento por máquina', rec, q.v, qo, true) + kU('Custo por pessoa', cus, p.v, po, false) + kU('Custo por máquina', cus, q.v, qo, false) + '</div>';
+  const pi = p.f === 'informado' ? p.v : '', qi = q.f === 'informado' ? q.v : '', ex = e.informado.find(x => x.mes === k);
+  h += '<div class="estr"><label>Pessoas<input id="ePes" inputmode="decimal" value="' + pi + '" placeholder="' + (pi === '' ? p.v : 'automático') + '"></label><label>Máquinas<input id="eMaq" inputmode="decimal" value="' + qi + '" placeholder="' + (qi === '' ? q.v : 'automático') + '"></label><button class="btnOk" id="eSal">Usar a partir de ' + nomeMes(k) + '</button>' + (ex ? '<button class="lnk" id="eRem">Remover o ajuste de ' + nomeMes(k) + '</button>' : '') + '</div><div class="nota" id="ePrev">Vai crescer ou reduzir a equipe? Digite os números para ver a nova meta antes de salvar. Em branco = automático.</div>';
+  if (e.informado.length) h += '<div class="nota">Ajustes informados: ' + e.informado.map(x => nomeMes(x.mes) + ' (' + (x.pes == null ? 'pessoas automático' : nf(x.pes, x.pes % 1 ? 1 : 0) + ' pessoas') + ', ' + (x.maq == null ? 'máquinas automático' : nf(x.maq, x.maq % 1 ? 1 : 0) + ' máquinas') + ', por ' + esc(x.por || '') + ')').join(' · ') + '</div>';
+  h += '</div>';
+
+  /* por pessoa e por máquina */
+  const u = (l, o, x) => des(l, o, x).replace(/^<td[^>]*>.*?<\/td>/, '');
+  h += '<div class="card"><h2>Por pessoa e por máquina — ' + nomeMes(k) + '</h2><div class="sub">Orçado ÷ estrutura orçada e realizado ÷ estrutura do mês. Compara a eficiência mesmo quando a equipe muda de tamanho.</div><div class="tab"><table class="dre"><thead><tr><th>Linha</th><th>Orçado por pessoa</th><th>Realizado por pessoa</th><th>Desvio</th><th class="div">Orçado por máquina</th><th>Realizado por máquina</th><th>Desvio</th></tr></thead><tbody>';
+  r.linhas.forEach(l => {
+    if (l.id === 'sem' && !(T && l.real[m])) return;
+    const x = T ? l.real[m] : null, a = l.orc[m] / po, b = l.orc[m] / qo, c1 = x == null ? null : x / p.v, c2 = x == null ? null : x / q.v, v = y => y == null ? '<span class="nd">—</span>' : nf(y);
+    h += '<tr class="' + (l.tipo === 'res' ? 'res' : '') + '"><td>' + nome(l) + '</td><td>' + nf(a) + '</td><td>' + v(c1) + '</td>' + u(l, a, c1) + '<td class="div">' + nf(b) + '</td><td>' + v(c2) + '</td>' + u(l, b, c2) + '</tr>';
+  });
+  h += '</tbody></table></div><div class="nota">Valores em R$ por mês.</div></div>';
+
+  /* meta ajustada */
+  const D = { pessoa: 'pessoas', maquina: 'máquinas', misto: 'pessoas e máquinas', fixo: 'fixo' };
+  h += '<div class="card"><h2>Meta ajustada à estrutura — ' + nomeMes(k) + '</h2><div class="sub">O orçamento recalculado para ' + nf(p.v, p.v % 1 ? 1 : 0) + ' pessoas e ' + nf(q.v, q.v % 1 ? 1 : 0) + ' máquinas. O desvio compara o realizado com essa meta.</div><div class="tab"><table class="dre"><thead><tr><th>Linha</th><th class="tl">Varia com</th><th>Orçado</th><th>Ajuste</th><th>Meta ajustada</th><th>Realizado</th><th>Desvio R$</th><th>Desvio %</th></tr></thead><tbody>';
+  r.linhas.forEach(l => {
+    if (l.id === 'sem' && !(T && l.real[m])) return;
+    const x = T ? l.real[m] : null, aj = l.meta[m] - l.orc[m];
+    h += '<tr class="' + (l.tipo === 'res' ? 'res' : '') + '"><td>' + nome(l) + '</td><td class="tl"><small>' + (D[l.drv] || '') + '</small></td><td>' + nf(l.orc[m]) + '</td><td>' + (Math.abs(aj) < 0.5 ? '<span class="nd">—</span>' : sg(aj) + nf(aj)) + '</td><td><b>' + nf(l.meta[m]) + '</b></td><td>' + (x == null ? '<span class="nd">—</span>' : nf(x)) + '</td>' + des(l, l.meta[m], x) + '</tr>';
+  });
+  const wp = e.peso, u1 = rec.orc[m] * wp / po, u2 = rec.orc[m] * (1 - wp) / qo;
+  h += '</tbody></table></div><div class="nota">Na receita, ' + pct(wp, 0) + ' do peso é de pessoas e ' + pct(1 - wp, 0) + ' de máquinas' + (e.pesoPadrao ? ' (padrão, pois não li a tabela de diárias)' : ', pela tabela de diárias da aba ESTRUTURA_' + r.ano) + '. Neste mês, cada pessoa a mais sobe a meta de faturamento em ' + brl(u1) + ' e cada máquina a mais, em ' + brl(u2) + '.</div></div>';
+  return h;
+}
+function orcEstrForm(box, r, m, L, d, c) {
+  const e = r.estrutura; if (!e || !$('eSal')) return;
+  const le = (id, atual) => { const s = $(id).value.trim().replace(',', '.'); return s === '' ? atual : Number(s); };
+  const previa = () => {
+    const a = le('ePes', e.pes[m].v), b = le('eMaq', e.maq[m].v), P = $('ePrev');
+    if (!(a > 0) || !(b > 0)) { P.textContent = 'Informe números maiores que zero, ou deixe em branco para usar o automático.'; return; }
+    const f = e.peso * a / e.pesOrc[m] + (1 - e.peso) * b / e.maqOrc[m], cu = r.linhas.filter(l => l.tipo === 'cat').reduce((s, l) => s + l.orc[m] * ((l.drv === 'pessoa' ? a / e.pesOrc[m] : l.drv === 'maquina' ? b / e.maqOrc[m] : 1) - 1), 0);
+    P.innerHTML = 'Com <b>' + nf(a, a % 1 ? 1 : 0) + ' pessoas</b> e <b>' + nf(b, b % 1 ? 1 : 0) + ' máquinas</b>, a meta de faturamento de ' + nomeMes(r.meses[m]) + ' fica em <b>' + brl(L('rec').orc[m] * f) + '</b> (orçado ' + brl(L('rec').orc[m]) + ') e o custo previsto em <b>' + brl(L('cus').orc[m] + cu) + '</b> (orçado ' + brl(L('cus').orc[m]) + ').';
+  };
+  $('ePes').oninput = previa; $('eMaq').oninput = previa;
+  const manda = async (x) => {
+    const bt = $('eSal'), tx = bt.textContent; bt.disabled = true; bt.textContent = 'Salvando…';
+    try { const j = await api(Object.assign({ acao: 'orcEstrutura', ano: r.ano, versao: r.versao.atual ? '' : r.versao.id, mes: r.meses[m] }, x)); if (!j.ok) throw new Error(j.msg); ctrlOrc = j.orc; cOrc(box, d, c); }
+    catch (er) { bt.disabled = false; bt.textContent = tx; $('ePrev').textContent = navigator.onLine ? er.message : 'Sem internet. Não salvou.'; }
+  };
+  $('eSal').onclick = () => manda({ pes: $('ePes').value, maq: $('eMaq').value });
+  if ($('eRem')) $('eRem').onclick = () => manda({ remover: true });
 }
 function gOrcado(box, r, l) {   // barras lado a lado: orçado (cinza) e realizado (verde; vermelho se negativo)
   const W = Math.max(320, box.clientWidth || 560), H = 230, pl = 54, pb = 22, pt = 10, pr = 4;
